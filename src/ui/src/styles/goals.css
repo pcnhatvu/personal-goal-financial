@@ -1,0 +1,273 @@
+/* Goals section. Reuses the shell, card, KPI, form and chip styles from app.css. */
+
+.kpis.kpis-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.kpi-value-of { font-size: var(--text-md); font-weight: var(--weight-regular); color: var(--text-muted); }
+.kpi-meta-clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Add a goal ---------- */
+/* Higher specificity so the mobile goal-row grid doesn't apply. */
+.goal-row.add-goal-row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'chevron main'; }
+.add-goal-title { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--accent); }
+/* Only the form spans the panel; the intro text keeps the 44rem reading width. */
+.goal-details.add-goal-details > .add-goal-bar { max-width: none; }
+.add-goal-bar {
+  display: grid;
+  grid-template-columns: auto minmax(16rem, 1fr) minmax(10rem, 13rem) auto;
+  grid-template-areas:
+    'kind name target action'
+    'daily daily daily daily'
+    'msg msg msg msg';
+  gap: var(--space-4);
+  align-items: end;
+}
+.add-goal-bar .input,
+.add-goal-bar .chip,
+.add-goal-submit { height: var(--control-h-lg); }
+.add-goal-kind { grid-area: kind; }
+.add-goal-kind .chips { flex-wrap: nowrap; }
+.add-goal-name { grid-area: name; }
+.add-goal-target { grid-area: target; }
+.add-goal-submit { grid-area: action; }
+.add-goal-msg { grid-area: msg; }
+.add-goal-msg:empty { display: none; }
+.field-optional { font-weight: var(--weight-regular); color: var(--text-muted); }
+
+/* ---------- Sections and cards ---------- */
+.goal-section { display: grid; gap: var(--space-4); }
+.goal-section-count {
+  margin-left: var(--space-1);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--surface-sunken);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--text-muted);
+  vertical-align: middle;
+}
+.pace-key {
+  display: inline-block;
+  width: 2px;
+  height: 0.9em;
+  margin: 0 2px;
+  background: var(--text);
+  border-radius: 1px;
+  vertical-align: -0.1em;
+}
+/* ---------- Goal list: one summary row per goal, expanding to its details ---------- */
+.goal-list { padding: 0; overflow: hidden; }
+.goal-item + .goal-item { border-top: 1px solid var(--border); }
+.goal-row-heading { margin: 0; font: inherit; }
+.goal-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(8rem, 14rem) 9.5rem;
+  grid-template-areas: 'chevron main bar value';
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  width: 100%;
+  padding: var(--space-4) var(--space-5);
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.goal-row:hover { background: var(--surface-sunken); }
+.goal-row:focus-visible { outline-offset: -2px; }
+.goal-item.is-open .goal-row { background: var(--surface-sunken); }
+.goal-item.is-open .goal-bar { background: var(--border); }
+.goal-chevron { grid-area: chevron; display: inline-grid; color: var(--text-muted); transition: transform var(--dur-fast) var(--ease-out); }
+.goal-row[aria-expanded='true'] .goal-chevron { transform: rotate(90deg); }
+.goal-row-main { grid-area: main; display: grid; gap: 2px; min-width: 0; }
+.goal-row-title { font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.goal-row-meta { font-size: var(--text-xs); color: var(--text-muted); }
+.goal-row-meta .is-good { color: var(--success); }
+.goal-row-meta .is-bad { color: var(--danger); }
+.goal-row-meta .is-muted { color: var(--text-subtle); }
+.goal-row-bar { grid-area: bar; }
+.goal-row-bar .goal-bar { display: block; margin: 0; }
+.goal-row-value { grid-area: value; display: grid; justify-items: end; gap: 2px; text-align: right; }
+.goal-row-figure { font-weight: var(--weight-semibold); }
+.goal-row-figure.is-negative { color: var(--danger); }
+.goal-row-figure.is-warning { color: var(--warning-text); }
+.goal-row-sub { font-size: var(--text-xs); color: var(--text-muted); }
+.goal-list .goal-fill { background: var(--accent); }
+.goal-list .goal-fill.is-behind { background: var(--danger); }
+
+/* Signature: the pace marker sits on the bar where today's progress should be. */
+.goal-list .goal-bar { position: relative; overflow: visible; }
+.goal-list .goal-fill { overflow: hidden; }
+.goal-pace {
+  position: absolute;
+  top: calc(var(--space-1) * -1);
+  bottom: calc(var(--space-1) * -1);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+  border-radius: 1px;
+}
+
+/* Details line up with the title, past the chevron. */
+.goal-details {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-5) var(--space-5) calc(var(--space-5) + 16px + var(--space-4));
+  background: var(--surface-sunken);
+}
+.goal-details > * { max-width: 44rem; }
+.goal-details-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.goal-details-dates { margin: 0; font-size: var(--text-sm); color: var(--text-muted); }
+.goal-details .goal-actions { gap: var(--space-1); }
+.goal-remove:hover { color: var(--danger); }
+/* Compact controls in the details; buttons match their inputs' height. */
+.goal-details .input-sm,
+.goal-details .btn-sm { height: var(--control-h); font-size: var(--text-sm); }
+.goal-details .input { background: var(--surface); }
+@media (prefers-reduced-motion: reduce) {
+  .goal-row,
+  .goal-chevron { transition: none; }
+}
+
+.log-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  gap: var(--space-2) var(--space-3);
+  align-items: end;
+  padding-top: var(--space-2);
+}
+.log-form .field > label { font-size: var(--text-xs); }
+.log-error { grid-column: 1 / -1; }
+
+.confirm-row {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--danger-soft);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+.goal-edit { display: grid; gap: var(--space-3); }
+.goal-edit .goal-actions { align-items: center; }
+
+/* ---------- Todos ---------- */
+.todos { display: grid; gap: var(--space-2); padding-top: var(--space-4); border-top: 1px solid var(--border); }
+.todos-title { display: flex; justify-content: space-between; margin: 0; font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.todos-count { font-weight: var(--weight-regular); color: var(--text-muted); }
+.todos-empty { font-size: var(--text-sm); color: var(--text-muted); }
+.todo { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); }
+.todo-label { display: flex; flex: 1; align-items: flex-start; gap: var(--space-2); min-width: 0; padding: var(--space-1) 0; cursor: pointer; }
+.todo-label input { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--accent); }
+.todo-label span { overflow-wrap: anywhere; }
+.todo.is-done .todo-label span { color: var(--text-subtle); text-decoration: line-through; }
+.todo-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
+
+/* ---------- Time log ---------- */
+.goal-logs { padding-top: var(--space-3); border-top: 1px solid var(--border); font-size: var(--text-sm); }
+.goal-logs summary { min-height: var(--control-h-sm); color: var(--text-muted); font-weight: var(--weight-medium); cursor: pointer; }
+.goal-logs summary:hover { color: var(--text); }
+.goal-logs ul { margin-top: var(--space-2); }
+.goal-log { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-2); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1180px) {
+  .kpis.kpis-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1024px) {
+  .add-goal-bar {
+    grid-template-columns: minmax(0, 1fr) minmax(10rem, 13rem);
+    grid-template-areas: 'kind kind' 'name target' 'daily daily' 'action action' 'msg msg';
+  }
+  .add-goal-submit { justify-self: start; }
+}
+@media (max-width: 760px) {
+  .goal-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'chevron main value' '. bar bar';
+    padding: var(--space-3) var(--space-4);
+  }
+  .goal-details { padding: var(--space-2) var(--space-4) var(--space-4); }
+  .add-goal-bar { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'kind' 'name' 'target' 'daily' 'action' 'msg'; }
+  .add-goal-submit { justify-self: stretch; }
+  .log-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+  .log-form .btn { grid-column: 1 / -1; }
+}
+
+/* ---------- Time by goal: month strip + donut breakdown ---------- */
+.time-breakdown { display: grid; gap: var(--space-5); }
+.time-breakdown .card-head { margin: 0; }
+.month-strip { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-1); }
+.month-bar {
+  display: grid;
+  grid-template-rows: auto 64px auto;
+  justify-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.month-bar:hover { background: var(--surface-sunken); }
+.month-bar.is-active { background: var(--accent-soft); border-color: var(--focus-ring); color: var(--text); }
+.month-bar-value { min-height: 1lh; font-size: var(--text-xs); }
+.month-bar-track { display: flex; align-items: flex-end; width: min(100%, 1.5rem); height: 100%; border-radius: var(--radius-sm); background: var(--surface-sunken); overflow: hidden; }
+.month-bar-track span { display: block; width: 100%; background: var(--accent); }
+.month-bar.is-active .month-bar-track span { background: var(--accent-hover); }
+.month-bar-label { font-size: var(--text-xs); }
+.time-row { cursor: default; }
+.time-row:hover { background: transparent; }
+@media (min-width: 1025px) {
+  .time-breakdown .breakdown-body { grid-template-columns: auto minmax(0, 40rem); justify-content: start; align-items: center; gap: var(--space-8); padding-left: var(--space-5); }
+}
+@media (max-width: 760px) {
+  .month-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); row-gap: var(--space-2); }
+  .month-bar { grid-template-rows: auto 40px auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .month-bar { transition: none; }
+}
+/* ---------- Daily goals: streaks ---------- */
+.daily-check { display: inline-flex; align-items: center; gap: var(--space-2); justify-self: start; min-height: var(--control-h); font-size: var(--text-sm); cursor: pointer; }
+.daily-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.daily-check-hint { color: var(--text-muted); }
+.check-in {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.check-in:hover { border-color: var(--accent); }
+.check-in:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.check-in input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--accent); }
+.check-in > span { display: grid; gap: 2px; }
+.check-in-label { font-weight: var(--weight-semibold); }
+.check-in-hint { font-size: var(--text-sm); color: var(--text-muted); }
+.check-in.is-done { border-color: var(--accent); background: var(--accent-soft); }
+@media (prefers-reduced-motion: reduce) { .check-in { transition: none; } }
+.add-goal-daily { grid-area: daily; }
+.goal-row-title .streak-badge { margin-left: var(--space-2); vertical-align: 0.1em; }
+.streak-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  line-height: 1.6;
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+}
+.streak-badge.is-lit { background: var(--warning-soft); color: var(--warning-text); }
+.streak-badge.is-pending { color: var(--warning-text); }
+.goal-details-dates strong { color: var(--text); font-weight: var(--weight-semibold); }

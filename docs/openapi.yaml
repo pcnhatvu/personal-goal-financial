@@ -1,0 +1,1073 @@
+openapi: 3.1.0
+info:
+  title: Personal Goal Financial API
+  version: 0.1.0
+  description: |
+    REST API behind the personal_goal_financial dashboard. It is backed by the MySQL schema in
+    `src/api/src/main/resources/db/migration/V1__init_schema.sql` (Finance) and `V2__goals.sql` (Goals). See `docs/api-design.md` for the reasoning behind it.
+
+    Conventions:
+    - Amounts are whole VND, sent as JSON integers. Goal hours are JSON numbers in quarter steps.
+    - Dates are `YYYY-MM-DD`, months are `YYYY-MM`, years are 4 digits.
+    - "Today" is calculated in the `Asia/Ho_Chi_Minh` time zone.
+    - Errors are `application/problem+json` (RFC 9457).
+servers:
+  - url: http://localhost:8080/pgf
+    description: Local Quarkus (the Vite dev server proxies /pgf/api)
+# Single-user app on a local machine, so there is no authentication yet. See docs/api-design.md, "Security".
+security: []
+tags:
+  - name: Reference
+    description: Categories and the range of years with data
+  - name: Expenses
+    description: Daily spending (Log a spend, Transactions)
+  - name: Income
+    description: Main income (one salary a month) and other income entries
+  - name: Invest goals
+    description: One invest goal per year
+  - name: Summaries
+    description: Read-only totals for the KPI strip, charts and year table
+  - name: Goals
+    description: Whole-year and deadline goals, their todos and time logs, and the Goals page summary
+paths:
+  /api/categories:
+    get:
+      tags: [Reference]
+      operationId: listCategories
+      summary: List spending categories in display order
+      responses:
+        '200':
+          description: The 6 categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Category' }
+
+  /api/years:
+    get:
+      tags: [Reference]
+      operationId: getYearRange
+      summary: Range of years the year and month arrows can move through
+      responses:
+        '200':
+          description: Earliest year with data, and the current year
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/YearRange' }
+
+  /api/expenses:
+    get:
+      tags: [Expenses]
+      operationId: listExpenses
+      summary: Expenses in a month, newest first (Transactions list)
+      parameters:
+        - $ref: '#/components/parameters/MonthQuery'
+        - name: category
+          in: query
+          required: false
+          description: Only return this category
+          schema: { $ref: '#/components/schemas/CategoryCode' }
+      responses:
+        '200':
+          description: Expenses ordered by `spentOn` descending, then `id` descending
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Expense' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    post:
+      tags: [Expenses]
+      operationId: createExpense
+      summary: Log a spend
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExpenseInput' }
+            example: { spentOn: '2027-01-02', amount: 45000, categoryCode: eat, note: Phở }
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location:
+              description: URL of the new expense
+              schema: { type: string, example: /pgf/api/expenses/42 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Expense' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /api/expenses/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    delete:
+      tags: [Expenses]
+      operationId: deleteExpense
+      summary: Remove an expense
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/main-income/{month}:
+    parameters:
+      - $ref: '#/components/parameters/MonthPath'
+    get:
+      tags: [Income]
+      operationId: getMainIncome
+      summary: Salary for a month (0 when not set)
+      responses:
+        '200':
+          description: The month's salary
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MainIncome' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    put:
+      tags: [Income]
+      operationId: saveMainIncome
+      summary: Set the salary for a month (creates or replaces)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AmountInput' }
+            example: { amount: 30000000 }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MainIncome' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /api/other-incomes:
+    get:
+      tags: [Income]
+      operationId: listOtherIncomes
+      summary: Other income entries in a month, oldest first
+      parameters:
+        - $ref: '#/components/parameters/MonthQuery'
+      responses:
+        '200':
+          description: Entries ordered by `receivedOn` ascending, then `id` ascending
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/OtherIncome' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    post:
+      tags: [Income]
+      operationId: createOtherIncome
+      summary: Add an other-income entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OtherIncomeInput' }
+            example: { receivedOn: '2027-01-20', amount: 2000000, note: Freelance project }
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location:
+              description: URL of the new entry
+              schema: { type: string, example: /pgf/api/other-incomes/7 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OtherIncome' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /api/other-incomes/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Income]
+      operationId: updateOtherIncome
+      summary: Edit an other-income entry (all fields are replaced)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OtherIncomeInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OtherIncome' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Income]
+      operationId: deleteOtherIncome
+      summary: Remove an other-income entry
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/invest-goals/{year}:
+    parameters:
+      - $ref: '#/components/parameters/YearPath'
+    get:
+      tags: [Invest goals]
+      operationId: getInvestGoal
+      summary: Invest goal for a year
+      responses:
+        '200':
+          description: The goal
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvestGoal' }
+        '404':
+          description: No goal set for this year
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+    put:
+      tags: [Invest goals]
+      operationId: saveInvestGoal
+      summary: Set the invest goal for a year (creates or replaces)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PositiveAmountInput' }
+            example: { amount: 400000000 }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvestGoal' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    delete:
+      tags: [Invest goals]
+      operationId: deleteInvestGoal
+      summary: Remove the invest goal for a year
+      description: Succeeds with 204 even if no goal was set, so it is safe to repeat.
+      responses:
+        '204': { description: Removed }
+
+  /api/summaries/months/{month}:
+    parameters:
+      - $ref: '#/components/parameters/MonthPath'
+    get:
+      tags: [Summaries]
+      operationId: getMonthSummary
+      summary: Month KPIs, daily chart and category breakdown
+      responses:
+        '200':
+          description: Summary of the month
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MonthSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /api/summaries/years/{year}:
+    parameters:
+      - $ref: '#/components/parameters/YearPath'
+    get:
+      tags: [Summaries]
+      operationId: getYearSummary
+      summary: Year KPIs, invest-goal progress and the 12-month year table
+      responses:
+        '200':
+          description: Summary of the year
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/YearSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /api/goals/years:
+    get:
+      tags: [Goals]
+      operationId: getGoalYearRange
+      summary: Range of years the Goals year arrows can move through, and today
+      responses:
+        '200':
+          description: Earliest year with a goal, next year (open for planning), the current year and today
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GoalYearRange' }
+
+  /api/goals:
+    get:
+      tags: [Goals]
+      operationId: listGoals
+      summary: Goals of a year with todos and calculated progress (both goal lists)
+      parameters:
+        - name: year
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Year' }
+        - name: kind
+          in: query
+          required: false
+          description: Only return this kind
+          schema: { $ref: '#/components/schemas/GoalKind' }
+      responses:
+        '200':
+          description: Whole-year goals by id, then deadline goals (open ones soonest first, completed last)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Goal' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    post:
+      tags: [Goals]
+      operationId: createGoal
+      summary: Add a goal
+      description: |
+        The server sets `startDate`: today when `year` is the current year, otherwise 1 January of `year`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GoalCreateInput' }
+            examples:
+              yearly:
+                value: { kind: yearly, year: 2027, title: Read books, daily: true, targetHours: 365 }
+              deadline:
+                value: { kind: deadline, year: 2027, title: Get an AWS certificate, daily: false, deadline: '2027-06-30' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location:
+              description: URL of the new goal
+              schema: { type: string, example: /pgf/api/goals/7 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Goal' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /api/goals/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Goals]
+      operationId: getGoal
+      summary: One goal (refreshes a row after a write)
+      responses:
+        '200':
+          description: The goal
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Goal' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Goals]
+      operationId: updateGoal
+      summary: Edit a goal (title, daily, and the target hours or deadline of its kind)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GoalUpdateInput' }
+            example: { title: Read books, daily: true, targetHours: 400 }
+      responses:
+        '200':
+          description: The goal with fresh calculated fields
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Goal' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Goals]
+      operationId: deleteGoal
+      summary: Remove a goal with its todos and time logs
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/goals/{id}/todos:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Goals]
+      operationId: createGoalTodo
+      summary: Add a todo (added last)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TodoCreateInput' }
+            example: { text: Book the exam }
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location:
+              description: URL of the new todo
+              schema: { type: string, example: /pgf/api/goals/7/todos/31 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Todo' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/goals/{id}/todos/{todoId}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: todoId
+        in: path
+        required: true
+        schema: { type: integer, format: int64, minimum: 1 }
+    put:
+      tags: [Goals]
+      operationId: updateGoalTodo
+      summary: Tick, untick or rename a todo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TodoUpdateInput' }
+            example: { text: Book the exam, done: true }
+      responses:
+        '200':
+          description: The todo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Todo' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Goals]
+      operationId: deleteGoalTodo
+      summary: Remove a todo
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/goals/{id}/time-logs:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Goals]
+      operationId: listGoalTimeLogs
+      summary: Time log of a goal, newest first
+      responses:
+        '200':
+          description: Entries ordered by `loggedOn` descending, then `id` descending
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TimeLog' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Goals]
+      operationId: createGoalTimeLog
+      summary: Log time on a goal
+      description: |
+        `loggedOn` must be from the goal's start date to the earlier of today and 31 December of the goal's year.
+        The goal's total for that day must stay at or below 24 hours.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TimeLogInput' }
+            example: { loggedOn: '2027-03-14', hours: 1.5 }
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location:
+              description: URL of the new entry
+              schema: { type: string, example: /pgf/api/goals/7/time-logs/120 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimeLog' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/goals/{id}/time-logs/{logId}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: logId
+        in: path
+        required: true
+        schema: { type: integer, format: int64, minimum: 1 }
+    delete:
+      tags: [Goals]
+      operationId: deleteGoalTimeLog
+      summary: Remove a time log entry
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/goals/{id}/check-ins/{date}:
+    description: >
+      "Done today" ticks of a check-in goal (a daily whole-year goal without targetHours). Its streak counts these
+      days instead of the time log. `date` runs from the goal's start date to the earlier of today and 31 Dec of its year.
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: date
+        in: path
+        required: true
+        schema: { type: string, format: date, example: '2027-03-15' }
+    put:
+      tags: [Goals]
+      operationId: checkInGoal
+      summary: Tick a day as done (ticking it again changes nothing)
+      responses:
+        '200':
+          description: The goal with its new streak
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Goal' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Goals]
+      operationId: undoGoalCheckIn
+      summary: Untick a day (unticking a day that is not ticked changes nothing)
+      responses:
+        '200':
+          description: The goal with its new streak
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Goal' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/goals/summaries/years/{year}:
+    parameters:
+      - $ref: '#/components/parameters/YearPath'
+    get:
+      tags: [Goals]
+      operationId: getGoalYearSummary
+      summary: Goals KPI strip and the two "Time on … goals" panels for a year
+      responses:
+        '200':
+          description: The year's goal totals
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GoalYearSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+    MonthPath:
+      name: month
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/YearMonth' }
+    MonthQuery:
+      name: month
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/YearMonth' }
+    YearPath:
+      name: year
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Year' }
+
+  responses:
+    BadRequest:
+      description: Validation failed or a parameter is malformed
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: about:blank
+            title: Bad Request
+            status: 400
+            detail: The request has 2 invalid fields.
+            errors:
+              - { field: amount, message: must be greater than 0 }
+              - { field: note, message: must not be blank }
+    NotFound:
+      description: No resource with this id
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    Vnd:
+      type: integer
+      format: int64
+      description: Whole VND
+      example: 30000000
+    Date:
+      type: string
+      format: date
+      example: '2027-01-02'
+    YearMonth:
+      type: string
+      pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+      example: '2027-01'
+    Year:
+      type: integer
+      minimum: 2000
+      maximum: 2999
+      example: 2027
+    CategoryCode:
+      type: string
+      enum: [eat, move, invest, mandatory, incurred, others]
+
+    Category:
+      type: object
+      required: [code, label, hint, fixed]
+      properties:
+        code: { $ref: '#/components/schemas/CategoryCode' }
+        label: { type: string, example: Eat }
+        hint: { type: string, example: 'Meals, coffee, groceries' }
+        fixed:
+          type: boolean
+          description: Planned or fixed outflow (Mandatory, Invest); the "Day-to-day" chart view hides it
+
+    YearRange:
+      type: object
+      required: [firstYear, currentYear, today]
+      properties:
+        firstYear:
+          allOf: [{ $ref: '#/components/schemas/Year' }]
+          description: Earliest year with any expense or income, or the current year when there is no data
+        currentYear: { $ref: '#/components/schemas/Year' }
+        today: { $ref: '#/components/schemas/Date' }
+
+    ExpenseInput:
+      type: object
+      required: [spentOn, amount, categoryCode]
+      properties:
+        spentOn:
+          allOf: [{ $ref: '#/components/schemas/Date' }]
+          description: Must not be after today
+        amount:
+          allOf: [{ $ref: '#/components/schemas/Vnd' }]
+          minimum: 1
+        categoryCode: { $ref: '#/components/schemas/CategoryCode' }
+        note: { type: [string, 'null'], maxLength: 255 }
+    Expense:
+      allOf:
+        - type: object
+          required: [id]
+          properties:
+            id: { type: integer, format: int64 }
+        - $ref: '#/components/schemas/ExpenseInput'
+
+    AmountInput:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          allOf: [{ $ref: '#/components/schemas/Vnd' }]
+          minimum: 0
+    PositiveAmountInput:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          allOf: [{ $ref: '#/components/schemas/Vnd' }]
+          minimum: 1
+    MainIncome:
+      type: object
+      required: [month, amount]
+      properties:
+        month: { $ref: '#/components/schemas/YearMonth' }
+        amount: { $ref: '#/components/schemas/Vnd' }
+
+    OtherIncomeInput:
+      type: object
+      required: [receivedOn, amount, note]
+      properties:
+        receivedOn:
+          allOf: [{ $ref: '#/components/schemas/Date' }]
+          description: Must not be after today
+        amount:
+          allOf: [{ $ref: '#/components/schemas/Vnd' }]
+          minimum: 1
+        note:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Required; whitespace-only notes are rejected
+    OtherIncome:
+      allOf:
+        - type: object
+          required: [id]
+          properties:
+            id: { type: integer, format: int64 }
+        - $ref: '#/components/schemas/OtherIncomeInput'
+
+    InvestGoal:
+      type: object
+      required: [year, amount]
+      properties:
+        year: { $ref: '#/components/schemas/Year' }
+        amount: { $ref: '#/components/schemas/Vnd' }
+
+    Income:
+      type: object
+      required: [main, other, total]
+      properties:
+        main: { $ref: '#/components/schemas/Vnd' }
+        other: { $ref: '#/components/schemas/Vnd' }
+        total: { $ref: '#/components/schemas/Vnd' }
+    CategoryTotal:
+      type: object
+      required: [code, total]
+      properties:
+        code: { $ref: '#/components/schemas/CategoryCode' }
+        total: { $ref: '#/components/schemas/Vnd' }
+    CategoryTotals:
+      type: array
+      description: Always 6 entries, in category display order, including categories at 0
+      items: { $ref: '#/components/schemas/CategoryTotal' }
+
+    MonthSummary:
+      type: object
+      required: [month, isPartial, daysElapsed, income, spent, leftOver, invested, dailyAverage, comparison, byCategory, byDay]
+      properties:
+        month: { $ref: '#/components/schemas/YearMonth' }
+        isPartial:
+          type: boolean
+          description: True for the current month ("so far" labels)
+        daysElapsed:
+          type: integer
+          description: Days up to today for the current month, otherwise the number of days in the month
+        income: { $ref: '#/components/schemas/Income' }
+        spent: { $ref: '#/components/schemas/Vnd' }
+        leftOver:
+          allOf: [{ $ref: '#/components/schemas/Vnd' }]
+          description: income.total − spent (Invest counts as spending); can be negative
+        invested: { $ref: '#/components/schemas/Vnd' }
+        dailyAverage:
+          allOf: [{ $ref: '#/components/schemas/Vnd' }]
+          description: spent ÷ daysElapsed, rounded to whole VND
+        comparison:
+          type: object
+          description: Spending against the previous month. For the current month only its first `days` days count.
+          required: [previousMonth, days, previousSpent, changePercent]
+          properties:
+            previousMonth: { $ref: '#/components/schemas/YearMonth' }
+            days: { type: integer, description: Days of the previous month compared }
+            previousSpent: { $ref: '#/components/schemas/Vnd' }
+            changePercent:
+              type: [number, 'null']
+              description: (spent − previousSpent) ÷ previousSpent × 100; null when previousSpent is 0
+              example: 15.2
+        byCategory: { $ref: '#/components/schemas/CategoryTotals' }
+        byDay:
+          type: array
+          description: One entry per day from the 1st up to daysElapsed, including days with no spending
+          items:
+            type: object
+            required: [date, total, byCategory]
+            properties:
+              date: { $ref: '#/components/schemas/Date' }
+              total: { $ref: '#/components/schemas/Vnd' }
+              byCategory: { $ref: '#/components/schemas/CategoryTotals' }
+
+    YearSummary:
+      type: object
+      required: [year, isPartial, income, spent, leftOver, invested, investGoal, months]
+      properties:
+        year: { $ref: '#/components/schemas/Year' }
+        isPartial:
+          type: boolean
+          description: True for the current year
+        income: { $ref: '#/components/schemas/Income' }
+        spent: { $ref: '#/components/schemas/Vnd' }
+        leftOver: { $ref: '#/components/schemas/Vnd' }
+        invested: { $ref: '#/components/schemas/Vnd' }
+        investGoal:
+          type: [object, 'null']
+          description: null when no goal is set for the year
+          required: [amount, percent, remaining, reached]
+          properties:
+            amount: { $ref: '#/components/schemas/Vnd' }
+            percent:
+              type: number
+              description: invested ÷ amount × 100, rounded to 1 decimal; can exceed 100
+              example: 82.6
+            remaining:
+              allOf: [{ $ref: '#/components/schemas/Vnd' }]
+              description: max(0, amount − invested)
+            reached: { type: boolean }
+        months:
+          type: array
+          description: Always 12 entries, January to December. Months after the current one are all 0 and have isFuture true.
+          items:
+            type: object
+            required: [month, isFuture, income, spent, leftOver, byCategory]
+            properties:
+              month: { $ref: '#/components/schemas/YearMonth' }
+              isFuture:
+                type: boolean
+                description: True for months after the current month; the year table disables them
+              income: { $ref: '#/components/schemas/Income' }
+              spent: { $ref: '#/components/schemas/Vnd' }
+              leftOver: { $ref: '#/components/schemas/Vnd' }
+              byCategory: { $ref: '#/components/schemas/CategoryTotals' }
+
+    Hours:
+      type: number
+      minimum: 0.25
+      maximum: 24
+      multipleOf: 0.25
+      description: Hours in quarter steps
+      example: 1.5
+    GoalKind:
+      type: string
+      enum: [yearly, deadline]
+    GoalYearRange:
+      type: object
+      required: [firstYear, lastYear, currentYear, today]
+      properties:
+        firstYear:
+          allOf: [{ $ref: '#/components/schemas/Year' }]
+          description: Earliest year with a goal, or the current year when there is none
+        lastYear:
+          allOf: [{ $ref: '#/components/schemas/Year' }]
+          description: Current year + 1 (open for planning)
+        currentYear: { $ref: '#/components/schemas/Year' }
+        today: { $ref: '#/components/schemas/Date' }
+
+    GoalCreateInput:
+      type: object
+      required: [kind, year, title, daily]
+      description: |
+        `yearly` has an optional `targetHours` and no `deadline`; without `targetHours`, `daily` must be true (a streak-only goal); `deadline` needs `deadline` and no `targetHours`.
+        `year` must be from `firstYear` (or earlier) up to `lastYear` of `GET /api/goals/years`.
+      properties:
+        kind: { $ref: '#/components/schemas/GoalKind' }
+        year: { $ref: '#/components/schemas/Year' }
+        title: { type: string, minLength: 1, maxLength: 100, description: Trimmed; whitespace-only titles are rejected }
+        daily: { type: boolean, description: Track a day streak }
+        targetHours: { type: [integer, 'null'], minimum: 1, maximum: 8784, description: 'Optional, whole-year goals only' }
+        deadline:
+          oneOf:
+            - $ref: '#/components/schemas/Date'
+            - type: 'null'
+          description: Deadline goals only; from the start date to 31 December of `year`
+    GoalUpdateInput:
+      type: object
+      required: [title, daily]
+      description: Same rules as on create for the goal's kind. `kind`, `year` and `startDate` cannot change.
+      properties:
+        title: { type: string, minLength: 1, maxLength: 100 }
+        daily: { type: boolean }
+        targetHours: { type: [integer, 'null'], minimum: 1, maximum: 8784 }
+        deadline:
+          oneOf:
+            - $ref: '#/components/schemas/Date'
+            - type: 'null'
+
+    Goal:
+      type: object
+      required: [id, kind, year, title, startDate, daily, targetHours, deadline, loggedHours, todos, todosDone, todosTotal, pace, due, streak]
+      properties:
+        id: { type: integer, format: int64 }
+        kind: { $ref: '#/components/schemas/GoalKind' }
+        year: { $ref: '#/components/schemas/Year' }
+        title: { type: string }
+        startDate:
+          allOf: [{ $ref: '#/components/schemas/Date' }]
+          description: The day the goal was added, or 1 January when it was added for another year
+        daily: { type: boolean }
+        targetHours: { type: [integer, 'null'], description: Whole-year goals with an hour target; null otherwise }
+        deadline:
+          oneOf:
+            - $ref: '#/components/schemas/Date'
+            - type: 'null'
+          description: Deadline goals; null for whole-year goals
+        loggedHours: { type: number, description: All time logged on the goal, example: 52.5 }
+        todos:
+          type: array
+          description: In the order they were added
+          items: { $ref: '#/components/schemas/Todo' }
+        todosDone: { type: integer }
+        todosTotal: { type: integer }
+        pace:
+          description: Whole-year goals with targetHours only
+          oneOf:
+            - $ref: '#/components/schemas/YearlyPace'
+            - type: 'null'
+        due:
+          description: Deadline goals only
+          oneOf:
+            - $ref: '#/components/schemas/DeadlineDue'
+            - type: 'null'
+        streak:
+          description: Daily goals only
+          oneOf:
+            - $ref: '#/components/schemas/Streak'
+            - type: 'null'
+    YearlyPace:
+      type: object
+      required: [percent, pacePercent, diffHours, perDayNeeded, status]
+      properties:
+        percent: { type: number, description: loggedHours ÷ targetHours × 100; can exceed 100, example: 14.4 }
+        pacePercent:
+          type: number
+          description: Share of the period from the start date to 31 December elapsed by today (0–100); where the progress should be
+        diffHours: { type: number, description: loggedHours minus the hours expected by today; negative when behind }
+        perDayNeeded: { type: number, description: Hours a day needed from today to reach the target; 0 when nothing is left }
+        status:
+          type: string
+          enum: [done, not-started, ahead, on-track, behind, missed]
+          description: on-track means within 2% of the target (at least half an hour) of the expected hours
+    DeadlineDue:
+      type: object
+      required: [daysLeft, state]
+      properties:
+        daysLeft: { type: integer, description: Days from today to the deadline; negative when overdue }
+        state:
+          type: string
+          enum: [done, upcoming, due-today, overdue]
+          description: done when the goal has todos and all are ticked
+    Streak:
+      type: object
+      required: [current, best, loggedToday]
+      properties:
+        current:
+          type: integer
+          description: Consecutive days with time logged ending today, or yesterday while today is not logged yet; 0 once a day is missed
+        best: { type: integer, description: Longest run of consecutive days with time logged }
+        loggedToday: { type: boolean }
+
+    TodoCreateInput:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 120, description: Trimmed; whitespace-only text is rejected }
+    TodoUpdateInput:
+      type: object
+      required: [text, done]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 120 }
+        done: { type: boolean }
+    Todo:
+      type: object
+      required: [id, text, done]
+      properties:
+        id: { type: integer, format: int64 }
+        text: { type: string }
+        done: { type: boolean }
+
+    TimeLogInput:
+      type: object
+      required: [loggedOn, hours]
+      properties:
+        loggedOn: { $ref: '#/components/schemas/Date' }
+        hours: { $ref: '#/components/schemas/Hours' }
+    TimeLog:
+      allOf:
+        - type: object
+          required: [id]
+          properties:
+            id: { type: integer, format: int64 }
+        - $ref: '#/components/schemas/TimeLogInput'
+
+    GoalTime:
+      type: object
+      description: Data for one "Time on … goals" panel
+      required: [goals, months]
+      properties:
+        goals:
+          type: array
+          description: Goals of this kind in list order
+          items:
+            type: object
+            required: [goalId, title, colorIndex]
+            properties:
+              goalId: { type: integer, format: int64 }
+              title: { type: string }
+              colorIndex: { type: integer, minimum: 0, description: Position in the list; picks the goal's chart colour }
+        months:
+          type: array
+          description: Always 12 entries, January to December
+          items:
+            type: object
+            required: [month, isFuture, total, byGoal]
+            properties:
+              month: { $ref: '#/components/schemas/YearMonth' }
+              isFuture: { type: boolean }
+              total: { type: number, description: Hours logged in the month on goals of this kind }
+              byGoal:
+                type: array
+                description: Only goals with time in the month, most hours first
+                items:
+                  type: object
+                  required: [goalId, hours]
+                  properties:
+                    goalId: { type: integer, format: int64 }
+                    hours: { type: number }
+    GoalYearSummary:
+      type: object
+      required: [year, isPartial, counts, hours, todos, nextDeadline, time]
+      properties:
+        year: { $ref: '#/components/schemas/Year' }
+        isPartial: { type: boolean, description: True for the current year }
+        counts:
+          type: object
+          required: [total, yearly, deadline, completed]
+          properties:
+            total: { type: integer }
+            yearly: { type: integer }
+            deadline: { type: integer }
+            completed: { type: integer, description: Whole-year goals with status done plus deadline goals with state done }
+        hours:
+          type: object
+          description: Whole-year goals only ("Time logged" tile)
+          required: [logged, planned, percent]
+          properties:
+            logged: { type: number }
+            planned: { type: integer, description: Sum of targetHours (goals without one are left out) }
+            percent: { type: [number, 'null'], description: Hours logged on goals with a target ÷ planned × 100; null when nothing is planned }
+        todos:
+          type: object
+          required: [done, total]
+          properties:
+            done: { type: integer }
+            total: { type: integer }
+        nextDeadline:
+          description: The open deadline goal due soonest (overdue ones first); null when none is open
+          oneOf:
+            - type: object
+              required: [goalId, title, deadline, daysLeft, state]
+              properties:
+                goalId: { type: integer, format: int64 }
+                title: { type: string }
+                deadline: { $ref: '#/components/schemas/Date' }
+                daysLeft: { type: integer }
+                state: { type: string, enum: [upcoming, due-today, overdue] }
+            - type: 'null'
+        time:
+          type: object
+          required: [yearly, deadline]
+          properties:
+            yearly: { $ref: '#/components/schemas/GoalTime' }
+            deadline: { $ref: '#/components/schemas/GoalTime' }
+
+    Problem:
+      type: object
+      description: RFC 9457 problem details
+      required: [title, status]
+      properties:
+        type: { type: string, default: about:blank }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        errors:
+          type: array
+          description: One entry per invalid field (validation errors only)
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }

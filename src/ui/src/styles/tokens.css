@@ -1,0 +1,100 @@
+/* Product-register design tokens. Every value in the UI references one of these. */
+:root {
+  --hue: 250;
+
+  --gray-0: oklch(99% 0.003 var(--hue));
+  --gray-50: oklch(97.5% 0.005 var(--hue));
+  --gray-100: oklch(95% 0.006 var(--hue));
+  --gray-200: oklch(91% 0.008 var(--hue));
+  --gray-300: oklch(85% 0.01 var(--hue));
+  --gray-400: oklch(70% 0.012 var(--hue));
+  --gray-500: oklch(56% 0.014 var(--hue));
+  --gray-600: oklch(45% 0.014 var(--hue));
+  --gray-700: oklch(36% 0.012 var(--hue));
+  --gray-800: oklch(26% 0.01 var(--hue));
+  --gray-900: oklch(19% 0.008 var(--hue));
+
+  --bg: var(--gray-50);
+  --surface: var(--gray-0);
+  --surface-sunken: var(--gray-100);
+  --border: var(--gray-200);
+  --border-strong: var(--gray-300);
+  --text: var(--gray-900);
+  --text-muted: var(--gray-600);
+  --text-subtle: var(--gray-500);
+  --accent: oklch(48% 0.14 255);
+  --accent-hover: oklch(43% 0.14 255);
+  --accent-soft: oklch(95% 0.03 255);
+  --on-accent: oklch(99% 0 0);
+  --focus-ring: oklch(58% 0.16 255);
+  --success: oklch(50% 0.13 150);
+  --success-soft: oklch(96% 0.03 150);
+  --danger: oklch(52% 0.18 25);
+  --danger-soft: oklch(96% 0.02 25);
+  --danger-hover: oklch(46% 0.18 25);
+  --warning: oklch(72% 0.15 75);
+  --warning-text: oklch(50% 0.12 70);
+  --warning-soft: oklch(96% 0.04 80);
+
+  /* Category data colors (data-viz only, never decoration). */
+  --cat-eat: oklch(70% 0.15 60);
+  --cat-move: oklch(58% 0.14 300);
+  --cat-invest: oklch(56% 0.12 160);
+  --cat-mandatory: oklch(42% 0.08 255);
+  --cat-incurred: oklch(60% 0.18 20);
+  --cat-others: oklch(74% 0.02 250);
+
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --leading-tight: 1.25;
+  --leading-normal: 1.5;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 48px;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-full: 999px;
+  --shadow-overlay: 0 1px 2px oklch(20% 0.02 var(--hue) / 0.06),
+    0 8px 24px oklch(20% 0.02 var(--hue) / 0.12);
+
+  --control-h-sm: 28px;
+  --control-h: 36px;
+  --control-h-lg: 44px;
+  --topbar-h: 56px;
+  --content-max: 1280px;
+  --chart-h: 200px;
+  --dot: 8px;
+  --bar-h: 4px;
+
+  --dur-fast: 120ms;
+  --dur: 180ms;
+  --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
+
+  --z-sticky: 20;
+  --z-tooltip: 60;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur: 0ms; }
+}
+
+@media (pointer: coarse) {
+  :root { --control-h-sm: 36px; --control-h: 44px; --control-h-lg: 48px; }
+}
