@@ -58,11 +58,11 @@ public class GoalRepository {
         return jdbc.update("DELETE FROM goal WHERE id = ?", id) > 0;
     }
 
-    private static GoalRow map(ResultSet rs) throws SQLException {
-        int targetHours = rs.getInt("target_hours");
+    static GoalRow map(ResultSet rs) throws SQLException {
+        Integer targetHours = rs.getObject("target_hours", Integer.class);
         return new GoalRow(rs.getLong("id"), rs.getString("kind"), rs.getInt("goal_year"), rs.getString("title"),
                 rs.getObject("start_date", LocalDate.class), rs.getBoolean("is_daily"),
-                rs.wasNull() ? null : targetHours, rs.getObject("deadline", LocalDate.class),
+                targetHours, rs.getObject("deadline", LocalDate.class),
                 rs.getDouble("logged_hours"));
     }
 }
