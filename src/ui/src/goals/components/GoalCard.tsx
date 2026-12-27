@@ -3,7 +3,7 @@ import { Chevron } from '../../components/AppHeader';
 import { formatDayHeading, formatLongDate } from '../../utils/dates';
 import type { DeadlineGoal, Goal, TimeLog, YearlyGoal } from '../types';
 import { deadlineLabel, deadlineProgress, formatDays, formatHours, goalYear, hasTarget, isCheckInGoal, streak, type Streak, loggedHours, todoProgress, yearlyProgress, type PaceStatus } from '../utils';
-import { CrossIcon, TodoList } from './TodoList';
+import { CrossIcon, TodoAddForm, TodoList } from './TodoList';
 
 interface Props {
   goal: Goal;
@@ -27,7 +27,7 @@ export function GoalCard({ goal, today, open, onToggle, onChange, onRemove }: Pr
 
   return (
     <li className={`goal-item${open ? ' is-open' : ''}`}>
-      <h3 className="goal-row-heading">
+      <h3 className={`goal-row-heading${open && mode === 'view' ? ' has-row-actions' : ''}`}>
         <button type="button" className="goal-row" aria-expanded={open} aria-controls={detailsId} onClick={() => onToggle(goal)}>
           <span className="goal-chevron"><Chevron dir="right" /></span>
           <span className="goal-row-main">
@@ -36,17 +36,21 @@ export function GoalCard({ goal, today, open, onToggle, onChange, onRemove }: Pr
               {goal.daily && <StreakBadge s={streakInfo} />}
             </span>
             <span className="goal-row-meta">
-              {goal.startDate > today ? 'Starts' : 'Started'} {formatDayHeading(goal.startDate)}
-              {' · '}
               <span className={summary.statusClass}>{summary.status}</span>
             </span>
           </span>
-          <span className="goal-row-bar">{summary.bar}</span>
-          <span className="goal-row-value">
-            <span className={`goal-row-figure num ${summary.figureClass}`}>{summary.figure}</span>
-            <span className="goal-row-sub num">{summary.sub}</span>
-          </span>
         </button>
+        {open && mode === 'view' && (
+          <div className="goal-row-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMode('edit')}>Edit</button>
+            <button type="button" className="btn btn-ghost btn-sm goal-remove" onClick={() => setMode('confirm-remove')}>Remove</button>
+          </div>
+        )}
+        <span className="goal-row-bar">{summary.bar}</span>
+        <span className="goal-row-value">
+          <span className={`goal-row-figure num ${summary.figureClass}`}>{summary.figure}</span>
+          <span className="goal-row-sub num">{summary.sub}</span>
+        </span>
       </h3>
 
       {open && (
@@ -62,35 +66,34 @@ export function GoalCard({ goal, today, open, onToggle, onChange, onRemove }: Pr
               </div>
             </div>
           ) : (
-            <div className="goal-details-head">
-              <p className="goal-details-dates">
-                {goal.startDate > today ? 'Starts' : 'Started'} {formatLongDate(goal.startDate)}
-                {goal.kind === 'deadline' && <> · Due {formatLongDate(goal.deadline)}</>}
-                {goal.daily && <StreakDetail s={streakInfo} action={isCheckInGoal(goal) ? 'Tick “Done today”' : 'Log time today'} />}
-              </p>
-              <div className="goal-actions">
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMode('edit')}>Edit</button>
-                <button type="button" className="btn btn-ghost btn-sm goal-remove" onClick={() => setMode('confirm-remove')}>Remove</button>
+            goal.daily && (
+              <div className="goal-details-head">
+                <div className="goal-details-progress">
+                  <p className="goal-details-dates">
+                    <StreakDetail s={streakInfo} action={isCheckInGoal(goal) ? 'Tick “Done today”' : 'Log time today'} />
+                  </p>
+                </div>
               </div>
-            </div>
+            )
           )}
 
           {isCheckInGoal(goal) ? (
             <CheckInToggle goal={goal} today={today} done={streakInfo.loggedToday} onChange={onChange} />
           ) : (
-            <>
-              {today >= goal.startDate ? (
-                <LogTimeForm goal={goal} today={today} onLog={(log) => onChange({ ...goal, logs: [...goal.logs, log] })} />
-              ) : (
-                <p className="field-hint">You can log time from {formatLongDate(goal.startDate)}.</p>
-              )}
-
-              <TodoList goalId={goal.id} goalTitle={goal.title} todos={goal.todos} onChange={(todos) => onChange({ ...goal, todos })} />
-
-              {goal.logs.length > 0 && (
-                <TimeLogList logs={goal.logs} onRemove={(id) => onChange({ ...goal, logs: goal.logs.filter((l) => l.id !== id) })} />
-              )}
-            </>
+            <div className="goal-workspace">
+              <div className="goal-workspace-entry">
+                {today >= goal.startDate ? (
+                  <LogTimeForm goal={goal} today={today} onLog={(log) => onChange({ ...goal, logs: [...goal.logs, log] })} />
+                ) : (
+                  <p className="field-hint">You can log time from {formatLongDate(goal.startDate)}.</p>
+                )}
+                <TodoAddForm goalId={goal.id} goalTitle={goal.title} todos={goal.todos} onChange={(todos) => onChange({ ...goal, todos })} />
+                {goal.logs.length > 0 && (
+                  <TimeLogList logs={goal.logs} onRemove={(id) => onChange({ ...goal, logs: goal.logs.filter((l) => l.id !== id) })} />
+                )}
+              </div>
+              <TodoList todos={goal.todos} onChange={(todos) => onChange({ ...goal, todos })} />
+            </div>
           )}
         </div>
       )}

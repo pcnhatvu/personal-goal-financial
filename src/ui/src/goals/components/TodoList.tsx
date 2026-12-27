@@ -1,25 +1,20 @@
 import { useState, type FormEvent } from 'react';
 import type { Todo } from '../types';
 
-interface Props {
+interface TodoListProps {
+  todos: Todo[];
+  onChange: (todos: Todo[]) => void;
+}
+
+interface TodoAddFormProps {
   goalId: string;
   goalTitle: string;
   todos: Todo[];
   onChange: (todos: Todo[]) => void;
 }
 
-export function TodoList({ goalId, goalTitle, todos, onChange }: Props) {
-  const [text, setText] = useState('');
+export function TodoList({ todos, onChange }: TodoListProps) {
   const done = todos.filter((t) => t.done).length;
-  const inputId = `todo-new-${goalId}`;
-
-  function add(e: FormEvent) {
-    e.preventDefault();
-    const value = text.trim();
-    if (!value) return;
-    onChange([...todos, { id: crypto.randomUUID(), text: value, done: false }]);
-    setText('');
-  }
 
   return (
     <div className="todos">
@@ -52,7 +47,24 @@ export function TodoList({ goalId, goalTitle, todos, onChange }: Props) {
           ))}
         </ul>
       )}
-      <form className="todo-add" onSubmit={add}>
+    </div>
+  );
+}
+
+export function TodoAddForm({ goalId, goalTitle, todos, onChange }: TodoAddFormProps) {
+  const [text, setText] = useState('');
+  const inputId = `todo-new-${goalId}`;
+
+  function add(e: FormEvent) {
+    e.preventDefault();
+    const value = text.trim();
+    if (!value) return;
+    onChange([...todos, { id: crypto.randomUUID(), text: value, done: false }]);
+    setText('');
+  }
+
+  return (
+    <form className="todo-add" onSubmit={add}>
         <label htmlFor={inputId} className="visually-hidden">New todo for {goalTitle}</label>
         <input
           id={inputId}
@@ -63,8 +75,7 @@ export function TodoList({ goalId, goalTitle, todos, onChange }: Props) {
           onChange={(e) => setText(e.target.value)}
         />
         <button type="submit" className="btn btn-secondary btn-sm" disabled={!text.trim()}>Add</button>
-      </form>
-    </div>
+    </form>
   );
 }
 
