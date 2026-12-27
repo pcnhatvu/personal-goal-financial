@@ -7,7 +7,7 @@ interface Props {
   year: number;
   today: string;
   goals: Goal[];
-  apiTime?: ApiGoalTime;
+  apiTime?: { yearly: ApiGoalTime; deadline: ApiGoalTime };
   /** Prefix for element ids, unique per panel. */
   id: string;
   title: string;
@@ -34,11 +34,18 @@ export function GoalTimeBreakdown({ year, today, goals, apiTime, id, title, desc
   const isCurrentYear = year === Number(today.slice(0, 4));
 
   // hours[goalIndex][month]
+  const apiGoals = apiTime ? [...apiTime.deadline.goals, ...apiTime.yearly.goals] : [];
+  const apiMonths = apiTime
+    ? apiTime.deadline.months.map((month, index) => ({
+        ...month,
+        byGoal: [...month.byGoal, ...apiTime.yearly.months[index].byGoal],
+      }))
+    : [];
   const entries = apiTime
-    ? apiTime.goals.map((g) => ({ id: String(g.goalId), title: g.title, colorIndex: g.colorIndex }))
+    ? apiGoals.map((g, colorIndex) => ({ id: String(g.goalId), title: g.title, colorIndex }))
     : goals.map((g, colorIndex) => ({ id: g.id, title: g.title, colorIndex }));
   const hours = apiTime
-    ? entries.map((goal) => apiTime.months.map((monthData) =>
+    ? entries.map((goal) => apiMonths.map((monthData) =>
         monthData.byGoal.find((item) => String(item.goalId) === goal.id)?.hours ?? 0))
     : goals.map((g) => {
         const perMonth = new Array<number>(12).fill(0);

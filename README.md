@@ -70,15 +70,16 @@ fallback. In fallback mode, changes are not written to MySQL and are lost when t
 
 ## Run everything with Docker Compose
 
-Install and start Docker Desktop. Set your existing MySQL credentials in `src/api/.env` (copy
+Set your existing MySQL credentials in `src/api/.env` (copy
 `src/api/.env.example` there if needed). Compose uses that same private, git-ignored file and connects to MySQL on
 the Windows host by default. If the MySQL host, port, or database name differs, copy the root `.env.example` to
 `.env` and edit `DB_URL`. MySQL must allow connections from Docker Desktop, and the configured user needs permission
 to apply Flyway migrations.
 
-Then double-click `start.bat` (or run `docker compose up --build -d`). Docker builds and starts the UI and API,
-which connects directly to that MySQL database. Flyway applies any pending migrations, and `start.bat` waits for the
-API before opening [http://localhost:3000](http://localhost:3000). Only the UI is exposed on this machine.
+Double-click `start.bat` or run `.\start.bat` from PowerShell. The script starts Docker Desktop if needed, builds
+and starts the UI and API, waits for the API to connect to MySQL, then opens
+[http://localhost:3000](http://localhost:3000). Only the UI is exposed on this machine. Docker Desktop must be
+installed; its engine is started automatically if it is stopped.
 
 Double-click `stop.bat` or run `docker compose down` to stop the app. This does not stop MySQL or remove its data.
 

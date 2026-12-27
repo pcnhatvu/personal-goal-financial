@@ -27,7 +27,7 @@ import { GoalTimeBreakdown } from './components/GoalTimeBreakdown';
 import { PlusIcon } from './components/TodoList';
 import { generateSampleGoals } from './data/sampleGoals';
 import type { Goal } from './types';
-import { deadlineProgress, goalYear, hasTarget } from './utils';
+import { deadlineProgress, goalYear, isCheckInGoal, streak } from './utils';
 
 const NOW = new Date();
 const INITIAL_TODAY = toISODate(NOW);
@@ -137,25 +137,41 @@ export function GoalsPage({ renderHeader, reportApiState }: Props) {
   const firstYear = mode === 'api' ? yearRange?.firstYear ?? year : Math.min(year, ...goals.map(goalYear));
   const lastYear = mode === 'api' ? yearRange?.lastYear ?? year : Number(today.slice(0, 4)) + 1;
 
+  useEffect(() => {
+    const currentYear = Number(today.slice(0, 4));
+    const needsDailyCheckIn = visibleGoals.filter(
+      (goal) => goal.daily && goalYear(goal) === currentYear && goal.startDate <= today && !streak(goal, today).loggedToday,
+    );
+    if (needsDailyCheckIn.length === 0) return;
+    setOpenIds((previous) => {
+      const next = new Set(previous);
+      for (const goal of needsDailyCheckIn) next.add(goal.id);
+      return next.size === previous.size ? previous : next;
+    });
+  }, [visibleGoals, today]);
+
   function switchToSample(error: unknown) {
     setMode('sample');
     reportApiState(unavailableHealth(error));
     setApiError('Database unavailable. Switched to sample data; changes will not be saved.');
   }
 
-  async function mutate(write: () => Promise<unknown>, fallback: () => void) {
+  async function mutate(write: () => Promise<unknown>, fallback: () => void, onSuccess?: () => void) {
     setApiError(null);
     if (mode !== 'api') {
       fallback();
+      onSuccess?.();
       return;
     }
     try {
       await write();
+      onSuccess?.();
       setRefreshKey((key) => key + 1);
     } catch (error) {
       if (isUnavailable(error)) {
         switchToSample(error);
         fallback();
+        onSuccess?.();
       } else {
         setApiError(errorMessage(error));
       }
@@ -212,11 +228,30 @@ export function GoalsPage({ renderHeader, reportApiState }: Props) {
   }
 
   const update = (goal: Goal) => {
+    const old = visibleGoals.find((item) => item.id === goal.id);
+    const completedDailyToday = !!old && old.daily && goal.daily && !streak(old, today).loggedToday && (
+      isCheckInGoal(goal) ? goal.checkIns.includes(today) : goal.logs.some((log) => log.date === today && log.hours > 0)
+    );
+    const addedTimeLog = !!old && goal.logs.some((log) => !old.logs.some((previousLog) => previousLog.id === log.id));
+    const closeGoal = () => {
+      if (completedDailyToday || addedTimeLog) {
+        setOpenIds((previous) => {
+          const next = new Set(previous);
+          next.delete(goal.id);
+          return next;
+        });
+      }
+    };
     if (mode !== 'api') {
       setGoals((previous) => previous.map((item) => item.id === goal.id ? goal : item));
+      closeGoal();
       return;
     }
-    void mutate(() => syncGoalChange(goal), () => setGoals((previous) => previous.map((item) => item.id === goal.id ? goal : item)));
+    void mutate(
+      () => syncGoalChange(goal),
+      () => setGoals((previous) => previous.map((item) => item.id === goal.id ? goal : item)),
+      closeGoal,
+    );
   };
 
   const remove = (goal: Goal) => {
@@ -331,18 +366,6 @@ export function GoalsPage({ renderHeader, reportApiState }: Props) {
           )}
         </section>
 
-        <GoalTimeBreakdown
-          key={`deadline-${year}`}
-          id="deadline-time"
-          title="Time on deadline goals"
-          description="Hours logged on goals with a deadline each month. Select a month to see how it was spent."
-          emptyText={`No goals with a deadline in ${year}.`}
-          year={year}
-          today={today}
-          goals={deadlines}
-          apiTime={isLive ? liveYear.summary.time.deadline : undefined}
-        />
-
         <section className="goal-section" aria-labelledby="yearly-goals-title">
           <div className="goal-section-head">
             <h2 id="yearly-goals-title" className="card-title">Whole-year goals <span className="goal-section-count num">{yearly.length}</span></h2>
@@ -359,15 +382,15 @@ export function GoalsPage({ renderHeader, reportApiState }: Props) {
         </section>
 
         <GoalTimeBreakdown
-          key={`yearly-${year}`}
-          id="yearly-time"
-          title="Time on whole-year goals"
-          description="Hours logged on whole-year goals each month. Select a month to see how it was spent."
-          emptyText={`No whole-year goals in ${year}.`}
+          key={`all-goals-time-${year}`}
+          id="all-goals-time"
+          title="Time on all goals"
+          description="Hours logged across deadline and whole-year goals each month. Select a month to see how it was spent."
+          emptyText={`No time logged on goals in ${year}.`}
           year={year}
           today={today}
-          goals={yearly.filter((goal) => goal.kind === 'yearly' && hasTarget(goal))}
-          apiTime={isLive ? liveYear.summary.time.yearly : undefined}
+          goals={[...deadlines, ...yearly]}
+          apiTime={isLive ? liveYear.summary.time : undefined}
         />
       </main>
     </>
