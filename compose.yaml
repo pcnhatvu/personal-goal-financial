@@ -1,0 +1,19 @@
+services:
+  api:
+    build:
+      context: ./src/api
+    env_file:
+      - ./src/api/.env
+    environment:
+      DB_URL: ${DB_URL:-jdbc:mysql://host.docker.internal:3306/personal_goal_financial}
+      DB_MIGRATE_AT_START: "true"
+    restart: unless-stopped
+
+  ui:
+    build:
+      context: ./src/ui
+    ports:
+      - "127.0.0.1:3000:80"
+    depends_on:
+      - api
+    restart: unless-stopped

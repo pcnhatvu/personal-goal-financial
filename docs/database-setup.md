@@ -5,14 +5,17 @@ Schema details are in [database-design.md](database-design.md).
 
 > The UI uses sample data when the API or database is unavailable. Its header shows whether it is using live or sample data.
 
+For a one-command app setup using your existing MySQL server, set the credentials in `src/api/.env` (copy
+`src/api/.env.example` there if needed), then double-click the project-root `start.bat`. Compose runs the API and UI;
+the API connects to the MySQL server on the Windows host and applies pending Flyway migrations. Both `.env` files
+are git-ignored; the root `.env` is only needed to override the default JDBC URL.
+
 ## 1. Install MySQL
 
 Install MySQL 8.4 LTS (8.0.19 or newer is required for `CHECK` constraints and the `AS new` upsert).
 
 - Windows: MySQL Installer, or `winget install Oracle.MySQL`
-- Docker: `docker run -d --name pgf-mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root mysql:8.4`
-
-Set a root password during setup.
+Set a root password during setup. If MySQL is already installed and running, use that server.
 
 ## 2. Create the database and the app user
 
@@ -20,11 +23,12 @@ Connect as root (`mysql -u root -p`) and run:
 
 ```sql
 CREATE DATABASE personal_goal_financial CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-CREATE USER 'pgf'@'localhost' IDENTIFIED BY 'your-password';
-GRANT ALL PRIVILEGES ON personal_goal_financial.* TO 'pgf'@'localhost';
+CREATE USER 'pgf'@'%' IDENTIFIED BY 'your-password';
+GRANT ALL PRIVILEGES ON personal_goal_financial.* TO 'pgf'@'%';
 ```
 
-With Docker, the API connects from the host, so use `'pgf'@'%'` instead of `'pgf'@'localhost'`.
+The `%` host allows the API container to connect. Restrict access with your host firewall; do not expose MySQL
+to untrusted networks.
 
 ## 3. Configure the API
 
