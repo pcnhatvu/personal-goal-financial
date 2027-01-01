@@ -114,7 +114,7 @@ public class GoalResource {
         service.deleteTimeLog(id, logId);
     }
 
-    /** Ticks a day of a check-in goal as done; returns the goal with its new streak. */
+    /** Ticks a goal as done on a day; returns the goal with its refreshed streak. */
     @PUT
     @Path("/{id: \\d+}/check-ins/{date}")
     public Goal checkIn(@PathParam("id") long id, @PathParam("date") String date) {

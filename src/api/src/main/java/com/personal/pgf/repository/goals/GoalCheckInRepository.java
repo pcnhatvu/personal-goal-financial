@@ -7,7 +7,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import java.time.LocalDate;
 import java.util.List;
 
-/** "Done today" ticks of check-in goals (daily whole-year goals without an hour target). */
+/** Explicit "done today" ticks on goals. */
 @ApplicationScoped
 public class GoalCheckInRepository {
 

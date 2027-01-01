@@ -220,14 +220,12 @@ export function GoalsPage({ renderHeader, reportApiState }: Props) {
     }
     for (const log of nextLogs.values()) await createTimeLog(old.id, log);
 
-    if (old.kind === 'yearly' && updated.kind === 'yearly') {
-      const newCheckIns = new Set(updated.checkIns);
-      for (const date of old.checkIns) {
-        if (!newCheckIns.has(date)) await deleteCheckIn(old.id, date);
-        else newCheckIns.delete(date);
-      }
-      for (const date of newCheckIns) await setCheckIn(old.id, date);
+    const newCheckIns = new Set(updated.checkIns);
+    for (const date of old.checkIns) {
+      if (!newCheckIns.has(date)) await deleteCheckIn(old.id, date);
+      else newCheckIns.delete(date);
     }
+    for (const date of newCheckIns) await setCheckIn(old.id, date);
   }
 
   const update = (goal: Goal) => {

@@ -47,6 +47,21 @@ export function GoalCard({ goal, today, open, onToggle, onChange, onRemove }: Pr
           </div>
         )}
         <span className="goal-row-bar">{summary.bar}</span>
+        <label className="goal-row-check-in" title={today < goal.startDate || goalYear(goal) !== Number(today.slice(0, 4)) ? 'Check-ins are available during the goal year, from its start date.' : `Mark “${goal.title}” done today`}>
+          <input
+            type="checkbox"
+            checked={goal.checkIns.includes(today)}
+            disabled={today < goal.startDate || goalYear(goal) !== Number(today.slice(0, 4))}
+            aria-label={`Mark “${goal.title}” done today`}
+            onChange={(e) => {
+              const checkIns = e.target.checked
+                ? [...goal.checkIns.filter((date) => date !== today), today]
+                : goal.checkIns.filter((date) => date !== today);
+              onChange({ ...goal, checkIns });
+            }}
+          />
+          <span className="goal-row-check-in-label">Today</span>
+        </label>
         <span className="goal-row-value">
           <span className={`goal-row-figure num ${summary.figureClass}`}>{summary.figure}</span>
           <span className="goal-row-sub num">{summary.sub}</span>
@@ -70,7 +85,7 @@ export function GoalCard({ goal, today, open, onToggle, onChange, onRemove }: Pr
               <div className="goal-details-head">
                 <div className="goal-details-progress">
                   <p className="goal-details-dates">
-                    <StreakDetail s={streakInfo} action={isCheckInGoal(goal) ? 'Tick “Done today”' : 'Log time today'} />
+                    <StreakDetail s={streakInfo} action={isCheckInGoal(goal) ? 'Tick “Done today”' : 'Mark done or log time today'} />
                   </p>
                 </div>
               </div>
@@ -78,7 +93,7 @@ export function GoalCard({ goal, today, open, onToggle, onChange, onRemove }: Pr
           )}
 
           {isCheckInGoal(goal) ? (
-            <CheckInToggle goal={goal} today={today} done={streakInfo.loggedToday} onChange={onChange} />
+            <CheckInToggle goal={goal} today={today} done={goal.checkIns.includes(today)} onChange={onChange} />
           ) : (
             <div className="goal-workspace">
               <div className="goal-workspace-entry">
@@ -101,14 +116,14 @@ export function GoalCard({ goal, today, open, onToggle, onChange, onRemove }: Pr
   );
 }
 
-/** "Done today" for a check-in goal: ticking it counts today towards the streak, unticking takes it back. */
-function CheckInToggle({ goal, today, done, onChange }: { goal: YearlyGoal; today: string; done: boolean; onChange: (goal: Goal) => void }) {
-  if (goal.year !== Number(today.slice(0, 4))) {
-    return <p className="field-hint">{goal.year < Number(today.slice(0, 4)) ? `${goal.year} is over.` : `You can tick it off from ${formatLongDate(goal.startDate)}.`}</p>;
+/** "Done today" on a check-in goal; ticking it counts toward the streak, unticking takes it back. */
+function CheckInToggle({ goal, today, done, onChange }: { goal: Goal; today: string; done: boolean; onChange: (goal: Goal) => void }) {
+  if (goalYear(goal) !== Number(today.slice(0, 4))) {
+    return <p className="field-hint">{goalYear(goal) < Number(today.slice(0, 4)) ? `${goalYear(goal)} is over.` : `You can tick it off from ${formatLongDate(goal.startDate)}.`}</p>;
   }
   if (today < goal.startDate) return <p className="field-hint">You can tick it off from {formatLongDate(goal.startDate)}.</p>;
   const toggle = (checked: boolean) =>
-    onChange({ ...goal, checkIns: checked ? [...goal.checkIns, today] : goal.checkIns.filter((d) => d !== today) });
+    onChange({ ...goal, checkIns: checked ? [...goal.checkIns.filter((d) => d !== today), today] : goal.checkIns.filter((d) => d !== today) });
   return (
     <label className={`check-in${done ? ' is-done' : ''}`}>
       <input type="checkbox" checked={done} onChange={(e) => toggle(e.target.checked)} />
@@ -128,7 +143,7 @@ function FlameIcon() {
   );
 }
 
-/** Current streak next to a daily goal's title; dimmed while today still needs an entry, grey once broken. */
+/** Current streak next to a daily goal's title; dimmed while today still needs marking or logging. */
 function StreakBadge({ s }: { s: Streak }) {
   const state = s.current === 0 ? 'is-broken' : s.loggedToday ? 'is-lit' : 'is-pending';
   return (

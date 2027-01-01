@@ -172,24 +172,34 @@ class GoalApiTest {
     }
 
     @Test
-    void checkInsTickDaysOfCheckInGoals() {
+    void checkInsWorkForAllGoalKindsAndJoinDailyStreaks() {
         LocalDate march1 = LocalDate.of(2027, 3, 1);
         when(goals.find(9L)).thenReturn(Optional.of(new GoalRow(9, "yearly", 2027, "Meditate", march1, true, null, "hours", null, 0)));
         when(goals.find(5L)).thenReturn(Optional.of(new GoalRow(5, "yearly", 2027, "Run", march1, true, new BigDecimal("100"), "hours", null, 0)));
+        when(goals.find(6L)).thenReturn(Optional.of(new GoalRow(6, "deadline", 2027, "AWS", march1, false, null, "hours", LocalDate.of(2027, 12, 31), 0)));
         when(checkIns.daysByGoal(9L)).thenReturn(List.of(TODAY.minusDays(1), TODAY));
+        when(checkIns.daysByGoal(5L)).thenReturn(List.of(TODAY.minusDays(1), TODAY));
+        when(checkIns.daysByGoal(6L)).thenReturn(List.of(TODAY));
+        when(logs.daysByGoal(5L)).thenReturn(List.of(TODAY.minusDays(2)));
 
         given().when().put("/api/goals/9/check-ins/2027-03-15").then().statusCode(200)
-                .body("id", equalTo(9), "pace", nullValue(), "streak.current", equalTo(2), "streak.loggedToday", equalTo(true));
+                .body("id", equalTo(9), "pace", nullValue(), "checkedInToday", equalTo(true),
+                        "streak.current", equalTo(2), "streak.loggedToday", equalTo(true));
         verify(checkIns).insert(9L, TODAY);
         given().when().delete("/api/goals/9/check-ins/2027-03-14").then().statusCode(200);
         verify(checkIns).delete(9L, TODAY.minusDays(1));
+
+        given().when().put("/api/goals/5/check-ins/2027-03-15").then().statusCode(200)
+                .body("checkedInToday", equalTo(true), "streak.current", equalTo(3));
+        verify(checkIns).insert(5L, TODAY);
+        given().when().put("/api/goals/6/check-ins/2027-03-15").then().statusCode(200)
+                .body("checkedInToday", equalTo(true), "streak", nullValue());
+        verify(checkIns).insert(6L, TODAY);
 
         given().when().put("/api/goals/9/check-ins/2027-03-16").then().statusCode(400)
                 .body("errors[0].message", equalTo("must not be in the future"));
         given().when().put("/api/goals/9/check-ins/2027-02-28").then().statusCode(400).body("errors[0].field", equalTo("date"));
         given().when().put("/api/goals/9/check-ins/2027-02-30").then().statusCode(400).body("errors[0].field", equalTo("date"));
-        given().when().put("/api/goals/5/check-ins/2027-03-15").then().statusCode(400).body("errors[0].field", equalTo("id"));
-        verify(checkIns, never()).insert(eq(5L), any());
     }
 
     @Test

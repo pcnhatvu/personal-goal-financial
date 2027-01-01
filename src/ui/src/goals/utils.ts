@@ -105,7 +105,7 @@ export function deadlineLabel(daysLeft: number, state: DeadlineState): string {
   return `${n} ${n === 1 ? 'day' : 'days'} ${state === 'overdue' ? 'overdue' : 'left'}`;
 }
 export interface Streak {
-  /** Consecutive days with time logged, ending today, or yesterday while today is not logged yet. 0 once a day is missed. */
+  /** Consecutive days logged or checked in, ending today or yesterday while today is still open; 0 after a missed day. */
   current: number;
   /** Longest run of consecutive days with time logged. */
   best: number;
@@ -117,7 +117,7 @@ export const isCheckInGoal = (goal: Goal): goal is YearlyGoal => goal.kind === '
 
 export function streak(goal: Goal, today: string): Streak {
   if (goal.serverStats?.streak) return goal.serverStats.streak;
-  const source = isCheckInGoal(goal) ? goal.checkIns : goal.logs.filter((l) => l.amount > 0).map((l) => l.date);
+  const source = [...goal.checkIns, ...goal.logs.filter((l) => l.amount > 0).map((l) => l.date)];
   const days = [...new Set(source.filter((d) => d <= today))].sort();
   let best = 0;
   let run = 0;

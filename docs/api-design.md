@@ -92,7 +92,7 @@ A goal in these responses:
 - `loggedAmount`, `todos[] {id, text, done}`, `todosDone`, `todosTotal`
 - `pace` for whole-year goals with a target, otherwise `null`: `{percent, pacePercent, diffAmount, perDayNeeded, status}`; `status` is `done`, `not-started`, `ahead`, `on-track` (within 2% of the target or half a unit), `behind` or `missed`
 - `due` for deadline goals, otherwise `null`: `{daysLeft, state}`; `state` is `done` (every todo ticked), `upcoming`, `due-today` or `overdue`
-- `streak` for daily goals, otherwise `null`: `{current, best, loggedToday}`. `current` is the run of consecutive logged days (ticked days for a check-in goal) ending today, or yesterday while today is not logged yet; a missed day makes it `0`
+- `checkedInToday` indicates an explicit done-today tick; `streak` is present for daily goals only: `{current, best, loggedToday}`. Daily streaks count the union of logged days and explicit check-ins, ending today or yesterday while today is still open; a missed day makes it `0`
 
 ### Goals
 | Method and path | Purpose | Notes |
@@ -116,13 +116,13 @@ A goal in these responses:
 | `DELETE /api/goals/{id}/time-logs/{logId}` | Remove a log entry | |
 
 ### Check-ins
-A whole-year goal without `targetAmount` (always daily) is a check-in goal: the UI shows a "Done today" box instead of
-the time log and todos, and its `streak` counts ticked days instead of logged days.
+Every goal can be explicitly marked done for a day. Daily streaks count both explicit check-ins and days with time logged.
+An untargeted yearly goal is still completed using its check-in instead of amount logging.
 
 | Method and path | Purpose | Notes |
 |---|---|---|
-| `PUT /api/goals/{id}/check-ins/{date}` | Tick a day as done | Idempotent. `date` from the goal's start date to the earlier of today and 31 Dec of its year. 400 for goals with an hour target or deadline goals. Returns the goal with its new streak |
-| `DELETE /api/goals/{id}/check-ins/{date}` | Untick a day | Idempotent, same rules. Returns the goal with its new streak |
+| `PUT /api/goals/{id}/check-ins/{date}` | Tick a goal as done for a day | Idempotent. `date` from the goal's start date to the earlier of today and 31 Dec of its year. Returns the goal with its updated streak |
+| `DELETE /api/goals/{id}/check-ins/{date}` | Untick a goal for a day | Idempotent, same date rules. Returns the goal with its updated streak |
 
 ### Goals summary (read-only)
 | Method and path | Feeds | Content |

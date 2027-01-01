@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.mapping;
@@ -60,11 +61,6 @@ public class GoalService {
         this.clock = clock;
     }
 
-    /** A daily whole-year goal without a target: ticked "done" per day instead of logging an amount. */
-    public static boolean isCheckInGoal(String kind, BigDecimal targetAmount) {
-        return YEARLY.equals(kind) && targetAmount == null;
-    }
-
     public GoalYearRange years() {
         LocalDate today = today();
         int currentYear = today.getYear();
@@ -90,8 +86,11 @@ public class GoalService {
             if (kind != null && !kind.equals(row.kind())) {
                 continue;
             }
-            Map<Long, List<LocalDate>> streakDays = isCheckInGoal(row.kind(), row.targetAmount()) ? checkInsByGoal : daysByGoal;
-            Goal goal = toGoal(row, todosByGoal.getOrDefault(row.id(), List.of()), streakDays.getOrDefault(row.id(), List.of()), today);
+            List<LocalDate> checkInDays = checkInsByGoal.getOrDefault(row.id(), List.of());
+            List<LocalDate> streakDays = row.daily()
+                    ? combineDays(daysByGoal.getOrDefault(row.id(), List.of()), checkInDays)
+                    : List.of();
+            Goal goal = toGoal(row, todosByGoal.getOrDefault(row.id(), List.of()), streakDays, checkInDays.contains(today), today);
             (YEARLY.equals(row.kind()) ? yearly : deadline).add(goal);
         }
         deadline.sort(Comparator.comparing((Goal g) -> "done".equals(g.due().state()))
@@ -195,30 +194,22 @@ public class GoalService {
         }
     }
 
-    /** Ticks a day of a check-in goal as done. Ticking it twice changes nothing. Returns the goal with its new streak. */
+    /** Ticks a goal as done on one day. Ticking it twice changes nothing. */
     public Goal checkIn(long goalId, String date) {
-        GoalRow goal = findCheckInGoal(goalId);
+        GoalRow goal = find(goalId);
         checkInDay(goal, date, true);
         return load(goalId);
     }
 
-    /** Unticks a day of a check-in goal. Unticking a day that is not ticked changes nothing. */
+    /** Unticks a goal for one day. Unticking a day that is not ticked changes nothing. */
     public Goal undoCheckIn(long goalId, String date) {
-        GoalRow goal = findCheckInGoal(goalId);
+        GoalRow goal = find(goalId);
         checkInDay(goal, date, false);
         return load(goalId);
     }
 
     LocalDate today() {
         return LocalDate.now(clock);
-    }
-
-    private GoalRow findCheckInGoal(long goalId) {
-        GoalRow goal = find(goalId);
-        if (!isCheckInGoal(goal.kind(), goal.targetAmount())) {
-            throw ApiException.badRequest("id", "is not a check-in goal (a whole-year goal without a target); log an amount instead");
-        }
-        return goal;
     }
 
     private void checkInDay(GoalRow goal, String date, boolean done) {
@@ -246,16 +237,17 @@ public class GoalService {
 
     private Goal load(long id) {
         GoalRow row = find(id);
-        List<LocalDate> days = !row.daily() ? List.of()
-                : isCheckInGoal(row.kind(), row.targetAmount()) ? checkIns.daysByGoal(id) : logs.daysByGoal(id);
-        return toGoal(row, todos.findByGoal(id), days, today());
+        List<LocalDate> checkInDays = checkIns.daysByGoal(id);
+        List<LocalDate> days = row.daily() ? combineDays(logs.daysByGoal(id), checkInDays) : List.of();
+        LocalDate today = today();
+        return toGoal(row, todos.findByGoal(id), days, checkInDays.contains(today), today);
     }
 
     private GoalRow find(long id) {
         return goals.find(id).orElseThrow(() -> goalNotFound(id));
     }
 
-    private static Goal toGoal(GoalRow row, List<Todo> goalTodos, List<LocalDate> days, LocalDate today) {
+    private static Goal toGoal(GoalRow row, List<Todo> goalTodos, List<LocalDate> days, boolean checkedInToday, LocalDate today) {
         int done = (int) goalTodos.stream().filter(Todo::done).count();
         int total = goalTodos.size();
         YearlyPace pace = YEARLY.equals(row.kind()) && row.targetAmount() != null
@@ -265,8 +257,12 @@ public class GoalService {
                 ? GoalCalculator.deadlineDue(row.deadline(), done, total, today)
                 : null;
         Streak streak = row.daily() ? GoalCalculator.streak(days, today) : null;
-        return new Goal(row.id(), row.kind(), row.year(), row.title(), row.startDate(), row.daily(), row.targetAmount(),
+        return new Goal(row.id(), row.kind(), row.year(), row.title(), row.startDate(), row.daily(), checkedInToday, row.targetAmount(),
                 row.unit(), row.deadline(), row.loggedAmount(), goalTodos, done, total, pace, due, streak);
+    }
+
+    private static List<LocalDate> combineDays(List<LocalDate> loggedDays, List<LocalDate> checkInDays) {
+        return Stream.concat(loggedDays.stream(), checkInDays.stream()).distinct().sorted().toList();
     }
 
     private static void checkKindFields(String kind, LocalDate startDate, int year, BigDecimal targetAmount, String unit, LocalDate deadline, boolean daily) {

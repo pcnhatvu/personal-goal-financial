@@ -48,7 +48,7 @@ export function AddGoalForm({ year, today, onAdd }: Props) {
       if (!deadline || !deadline.startsWith(`${year}-`) || deadline < startDate) {
         return setError({ field: 'target', message: startsToday ? `Pick a deadline from today to 31 Dec ${year}.` : `Pick a deadline in ${year}.` });
       }
-      onAdd({ id, kind, deadline, title: name, startDate, daily, unit: 'hours', logs: [], todos: [] });
+      onAdd({ id, kind, deadline, title: name, startDate, daily, unit: 'hours', checkIns: [], logs: [], todos: [] });
     }
     setError(null);
     setTitle('');

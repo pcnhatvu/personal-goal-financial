@@ -34,8 +34,10 @@ interface GoalBase {
   title: string;
   /** Local date, YYYY-MM-DD: the day the goal was added (1 January when added for a later or earlier year). */
   startDate: string;
-  /** Done every day: shows the current and best streak of consecutive days with time logged. */
+  /** Done every day: shows the current and best streak of consecutive logged or checked-in days. */
   daily: boolean;
+  /** Local dates (YYYY-MM-DD) explicitly ticked done; the current day's tick is shown in the goal row. */
+  checkIns: string[];
   /** Unit used by target and log amounts; deadline goals always use hours. */
   unit: string;
   /** Amount logged on the goal, one entry per day. */
@@ -50,8 +52,6 @@ export interface YearlyGoal extends GoalBase {
   year: number;
   /** Amount target for the year; null when only the daily streak counts (a check-in goal). */
   targetAmount: number | null;
-  /** Local dates (YYYY-MM-DD) ticked "done" on a check-in goal; its streak counts these instead of the time log. */
-  checkIns: string[];
 }
 
 /** A goal to finish by a date. It belongs to the year of its deadline and is done when every todo is done. */

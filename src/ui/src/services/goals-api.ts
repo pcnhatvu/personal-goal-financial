@@ -25,6 +25,7 @@ export interface ApiGoal {
   pace: { percent: number; pacePercent: number; diffAmount: number; perDayNeeded: number; status: 'done' | 'not-started' | 'ahead' | 'on-track' | 'behind' | 'missed' } | null;
   due: { daysLeft: number; state: 'done' | 'upcoming' | 'due-today' | 'overdue' } | null;
   streak: { current: number; best: number; loggedToday: boolean } | null;
+  checkedInToday: boolean;
 }
 
 export interface ApiGoalSummary {
@@ -79,8 +80,8 @@ export function mapGoal(goal: ApiGoal, today: string, logs: TimeLog[] = []): Goa
       daily: goal.daily,
       targetAmount: goal.targetAmount,
       unit: goal.unit,
-      checkIns: goal.streak?.loggedToday ? [today] : [],
       logs,
+      checkIns: goal.checkedInToday ? [today] : [],
       todos,
       serverStats,
     };
@@ -94,6 +95,7 @@ export function mapGoal(goal: ApiGoal, today: string, logs: TimeLog[] = []): Goa
     daily: goal.daily,
     unit: goal.unit,
     deadline: goal.deadline,
+    checkIns: goal.checkedInToday ? [today] : [],
     logs,
     todos,
     serverStats,

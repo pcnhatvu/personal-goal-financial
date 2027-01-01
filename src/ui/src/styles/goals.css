@@ -60,8 +60,8 @@
 .goal-item + .goal-item { border-top: 1px solid var(--border); }
 .goal-row-heading {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(8rem, 14rem) 9.5rem;
-  grid-template-areas: 'chevron main bar value';
+  grid-template-columns: auto minmax(0, 1fr) minmax(8rem, 14rem) auto 9.5rem;
+  grid-template-areas: 'chevron main bar checkin value';
   align-items: center;
   gap: var(--space-2) var(--space-4);
   margin: 0;
@@ -69,8 +69,8 @@
   font: inherit;
 }
 .goal-row-heading.has-row-actions {
-  grid-template-columns: auto minmax(0, 1fr) auto minmax(8rem, 14rem) 9.5rem;
-  grid-template-areas: 'chevron main actions bar value';
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(8rem, 14rem) auto 9.5rem;
+  grid-template-areas: 'chevron main actions bar checkin value';
 }
 .goal-row {
   display: grid;
@@ -104,11 +104,11 @@
 .goal-row-meta .is-bad { color: var(--danger); }
 .goal-row-meta .is-muted { color: var(--text-subtle); }
 .goal-row-bar { grid-area: bar; }
-.goal-row-heading:not(.has-row-actions) .goal-row-bar { grid-column: 3; }
-.goal-row-heading:not(.has-row-actions) .goal-row-value { grid-column: 4; }
-.goal-row-heading.has-row-actions .goal-row-bar { grid-column: 4; }
-.goal-row-heading.has-row-actions .goal-row-value { grid-column: 5; }
 .goal-row-bar .goal-bar { display: block; margin: 0; }
+.goal-row-check-in { grid-area: checkin; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-height: 24px; cursor: pointer; }
+.goal-row-check-in input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.goal-row-check-in input:disabled { cursor: not-allowed; }
+.goal-row-check-in-label { font-size: var(--text-xs); color: var(--text-muted); }
 .goal-row-value { grid-area: value; display: grid; justify-items: end; gap: 2px; text-align: right; }
 .goal-row-figure { font-weight: var(--weight-semibold); }
 .goal-row-figure.is-negative { color: var(--danger); }
@@ -210,20 +210,16 @@
 @media (max-width: 760px) {
   .goal-row-heading {
     grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: 'chevron main value' '. bar bar';
+    grid-template-areas: 'chevron main value' '. bar checkin';
     padding: var(--space-3) var(--space-4);
   }
   .goal-row-heading.has-row-actions {
     grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: 'chevron main value' 'actions bar bar';
+    grid-template-areas: 'chevron main value' 'actions bar checkin';
   }
   .goal-row {
     grid-column: 1 / 3;
   }
-  .goal-row-heading:not(.has-row-actions) .goal-row-bar,
-  .goal-row-heading.has-row-actions .goal-row-bar { grid-column: 2 / 4; }
-  .goal-row-heading:not(.has-row-actions) .goal-row-value,
-  .goal-row-heading.has-row-actions .goal-row-value { grid-column: 3; }
   .goal-row-heading.has-row-actions .goal-row-actions {
     grid-column: 1;
     grid-row: 2;

@@ -61,8 +61,8 @@ public final class GoalCalculator {
     }
 
     /**
-     * Streak from the distinct days with time logged, oldest first. The current run counts while its last day is
-     * today or yesterday (today is still open); after a missed day it is 0.
+     * Streak from distinct days with time logged or explicitly checked in, oldest first. The current run counts
+     * while its last day is today or yesterday (today is still open); after a missed day it is 0.
      */
     public static Streak streak(List<LocalDate> days, LocalDate today) {
         int best = 0;
