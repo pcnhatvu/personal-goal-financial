@@ -15,13 +15,14 @@ export interface ApiGoal {
   title: string;
   startDate: string;
   daily: boolean;
-  targetHours: number | null;
+  targetAmount: number | null;
+  unit: string;
   deadline: string | null;
-  loggedHours: number;
+  loggedAmount: number;
   todos: { id: number; text: string; done: boolean }[];
   todosDone: number;
   todosTotal: number;
-  pace: { percent: number; pacePercent: number; diffHours: number; perDayNeeded: number; status: 'done' | 'not-started' | 'ahead' | 'on-track' | 'behind' | 'missed' } | null;
+  pace: { percent: number; pacePercent: number; diffAmount: number; perDayNeeded: number; status: 'done' | 'not-started' | 'ahead' | 'on-track' | 'behind' | 'missed' } | null;
   due: { daysLeft: number; state: 'done' | 'upcoming' | 'due-today' | 'overdue' } | null;
   streak: { current: number; best: number; loggedToday: boolean } | null;
 }
@@ -30,29 +31,24 @@ export interface ApiGoalSummary {
   year: number;
   isPartial: boolean;
   counts: { total: number; yearly: number; deadline: number; completed: number };
-  hours: { logged: number; planned: number; percent: number | null };
   todos: { done: number; total: number };
   nextDeadline: { goalId: number; title: string; deadline: string; daysLeft: number; state: 'done' | 'upcoming' | 'due-today' | 'overdue' } | null;
-  time: {
-    yearly: ApiGoalTime;
-    deadline: ApiGoalTime;
-  };
+  time: ApiGoalTime;
 }
 
 export interface ApiGoalTime {
-  goals: { goalId: number; title: string; colorIndex: number }[];
+  goals: { goalId: number; title: string; unit: string; colorIndex: number }[];
   months: {
     month: string;
     isFuture: boolean;
-    total: number;
-    byGoal: { goalId: number; hours: number }[];
+    byGoal: { goalId: number; amount: number }[];
   }[];
 }
 
 interface ApiTimeLog {
   id: number;
   loggedOn: string;
-  hours: number;
+  amount: number;
 }
 
 export const getGoalsYears = () => apiRequest<GoalsYearRange>('/goals/years');
@@ -62,12 +58,12 @@ export const getGoalTimeLogs = async (id: string): Promise<TimeLog[]> =>
   (await apiRequest<ApiTimeLog[]>(`/goals/${id}/time-logs`)).map((log) => ({
     id: String(log.id),
     date: log.loggedOn,
-    hours: log.hours,
+    amount: log.amount,
   }));
 
 export function mapGoal(goal: ApiGoal, today: string, logs: TimeLog[] = []): Goal {
   const serverStats: GoalServerStats = {
-    loggedHours: goal.loggedHours,
+    loggedAmount: goal.loggedAmount,
     pace: goal.pace,
     due: goal.due,
     streak: goal.streak,
@@ -81,7 +77,8 @@ export function mapGoal(goal: ApiGoal, today: string, logs: TimeLog[] = []): Goa
       title: goal.title,
       startDate: goal.startDate,
       daily: goal.daily,
-      targetHours: goal.targetHours,
+      targetAmount: goal.targetAmount,
+      unit: goal.unit,
       checkIns: goal.streak?.loggedToday ? [today] : [],
       logs,
       todos,
@@ -95,6 +92,7 @@ export function mapGoal(goal: ApiGoal, today: string, logs: TimeLog[] = []): Goa
     title: goal.title,
     startDate: goal.startDate,
     daily: goal.daily,
+    unit: goal.unit,
     deadline: goal.deadline,
     logs,
     todos,
@@ -107,14 +105,16 @@ export const createGoal = (input: {
   year: number;
   title: string;
   daily: boolean;
-  targetHours?: number;
+  targetAmount?: number;
+  unit?: string;
   deadline?: string;
 }) => apiRequest<ApiGoal>('/goals', { method: 'POST', ...jsonBody(input) });
 
 export const updateGoal = (id: string, input: {
   title: string;
   daily: boolean;
-  targetHours?: number;
+  targetAmount?: number;
+  unit?: string;
   deadline?: string;
 }) => apiRequest<ApiGoal>(`/goals/${id}`, { method: 'PUT', ...jsonBody(input) });
 
@@ -135,7 +135,7 @@ export const deleteTodo = (goalId: string, todoId: string) =>
 export const createTimeLog = (goalId: string, log: TimeLog) =>
   apiRequest<ApiTimeLog>(`/goals/${goalId}/time-logs`, {
     method: 'POST',
-    ...jsonBody({ loggedOn: log.date, hours: log.hours }),
+    ...jsonBody({ loggedOn: log.date, amount: log.amount }),
   });
 
 export const deleteTimeLog = (goalId: string, logId: string) =>

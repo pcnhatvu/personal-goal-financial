@@ -16,20 +16,20 @@ public final class GoalCalculator {
     }
 
     /** Progress of a whole-year goal; the pace runs from the start date to 31 December, both days included. */
-    public static YearlyPace yearlyPace(LocalDate startDate, int year, int targetHours, double logged, LocalDate today) {
+    public static YearlyPace yearlyPace(LocalDate startDate, int year, double targetAmount, double logged, LocalDate today) {
         LocalDate end = LocalDate.of(year, 12, 31);
         long total = DAYS.between(startDate, end) + 1;
         long elapsed = Math.min(total, Math.max(0, DAYS.between(startDate, today) + 1));
-        double expected = targetHours * (double) elapsed / total;
+        double expected = targetAmount * elapsed / total;
         double diff = logged - expected;
-        double left = Math.max(0, targetHours - logged);
+        double left = Math.max(0, targetAmount - logged);
         // Days still available to log, today included.
         long daysLeft = today.isAfter(end) ? 0 : today.isBefore(startDate) ? total : DAYS.between(today, end) + 1;
 
-        // Within 2% of the target (or half an hour) counts as on track.
-        double tolerance = Math.max(0.5, targetHours * 0.02);
+        // Within 2% of the target (or half a unit) counts as on track.
+        double tolerance = Math.max(0.5, targetAmount * 0.02);
         String status;
-        if (logged >= targetHours) {
+        if (logged >= targetAmount) {
             status = "done";
         } else if (today.isAfter(end)) {
             status = "missed";
@@ -43,7 +43,7 @@ public final class GoalCalculator {
             status = "behind";
         }
         return new YearlyPace(
-                round1(logged * 100 / targetHours),
+                round1(logged * 100 / targetAmount),
                 round1(elapsed * 100.0 / total),
                 round2(diff),
                 left > 0 && daysLeft > 0 ? round2(left / daysLeft) : 0,

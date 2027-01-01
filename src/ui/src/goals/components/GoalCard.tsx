@@ -1,8 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Chevron } from '../../components/AppHeader';
 import { formatDayHeading, formatLongDate } from '../../utils/dates';
-import type { DeadlineGoal, Goal, TimeLog, YearlyGoal } from '../types';
-import { deadlineLabel, deadlineProgress, formatDays, formatHours, goalYear, hasTarget, isCheckInGoal, streak, type Streak, loggedHours, todoProgress, yearlyProgress, type PaceStatus } from '../utils';
+import { GOAL_UNITS, type DeadlineGoal, type Goal, type TimeLog, type YearlyGoal } from '../types';
+import { deadlineLabel, deadlineProgress, formatAmount, formatDays, goalYear, hasTarget, isCheckInGoal, streak, type Streak, loggedAmount, todoProgress, yearlyProgress, type PaceStatus } from '../utils';
 import { CrossIcon, TodoAddForm, TodoList } from './TodoList';
 
 interface Props {
@@ -14,8 +14,8 @@ interface Props {
   onRemove: (goal: Goal) => void;
 }
 
-/** Hours typed as "1.5" or "1,5". NaN when not a number. */
-export const parseHours = (raw: string): number => (raw.trim() ? Number(raw.trim().replace(',', '.')) : NaN);
+/** Amount typed as "1.5" or "1,5". NaN when not a number. */
+export const parseAmount = (raw: string): number => (raw.trim() ? Number(raw.trim().replace(',', '.')) : NaN);
 
 /** One goal in the list: a summary row that expands to show its details. */
 export function GoalCard({ goal, today, open, onToggle, onChange, onRemove }: Props) {
@@ -85,11 +85,11 @@ export function GoalCard({ goal, today, open, onToggle, onChange, onRemove }: Pr
                 {today >= goal.startDate ? (
                   <LogTimeForm goal={goal} today={today} onLog={(log) => onChange({ ...goal, logs: [...goal.logs, log] })} />
                 ) : (
-                  <p className="field-hint">You can log time from {formatLongDate(goal.startDate)}.</p>
+                  <p className="field-hint">You can log {goal.unit === 'hours' ? 'time' : 'progress'} from {formatLongDate(goal.startDate)}.</p>
                 )}
                 <TodoAddForm goalId={goal.id} goalTitle={goal.title} todos={goal.todos} onChange={(todos) => onChange({ ...goal, todos })} />
                 {goal.logs.length > 0 && (
-                  <TimeLogList logs={goal.logs} onRemove={(id) => onChange({ ...goal, logs: goal.logs.filter((l) => l.id !== id) })} />
+                  <TimeLogList logs={goal.logs} unit={goal.unit} onRemove={(id) => onChange({ ...goal, logs: goal.logs.filter((l) => l.id !== id) })} />
                 )}
               </div>
               <TodoList todos={goal.todos} onChange={(todos) => onChange({ ...goal, todos })} />
@@ -128,7 +128,7 @@ function FlameIcon() {
   );
 }
 
-/** Current streak next to a daily goal's title; dimmed while today still needs a log, grey once broken. */
+/** Current streak next to a daily goal's title; dimmed while today still needs an entry, grey once broken. */
 function StreakBadge({ s }: { s: Streak }) {
   const state = s.current === 0 ? 'is-broken' : s.loggedToday ? 'is-lit' : 'is-pending';
   return (
@@ -171,15 +171,15 @@ const STATUS_CLASS: Record<PaceStatus, string> = {
 function yearlySummary(goal: YearlyGoal, today: string): Summary {
   if (!hasTarget(goal)) return untargetedSummary(goal, today);
   const p = yearlyProgress(goal, today);
-  const perDay = p.perDayNeeded > 0 ? `${formatHours(p.perDayNeeded)}/day to finish` : null;
+  const perDay = p.perDayNeeded > 0 ? `${formatAmount(p.perDayNeeded, goal.unit)}/day to finish` : null;
   let status: ReactNode;
   switch (p.status) {
     case 'done': status = 'Target reached'; break;
-    case 'ahead': status = <>Ahead by {formatHours(p.diff)}{perDay && ` · ${perDay}`}</>; break;
+    case 'ahead': status = <>Ahead by {formatAmount(p.diff, goal.unit)}{perDay && ` · ${perDay}`}</>; break;
     case 'on-track': status = <>On pace{perDay && ` · ${perDay}`}</>; break;
-    case 'behind': status = <>Behind pace by {formatHours(-p.diff)} · {perDay}</>; break;
+    case 'behind': status = <>Behind pace by {formatAmount(-p.diff, goal.unit)} · {perDay}</>; break;
     case 'missed': status = `Finished at ${p.percent.toFixed(0)}% of the target`; break;
-    case 'not-started': status = `${formatHours(p.perDayNeeded)}/day keeps you on pace`; break;
+    case 'not-started': status = `${formatAmount(p.perDayNeeded, goal.unit)}/day keeps you on pace`; break;
   }
   const showPace = p.status !== 'done' && p.status !== 'missed' && p.status !== 'not-started';
 
@@ -190,11 +190,11 @@ function yearlySummary(goal: YearlyGoal, today: string): Summary {
       <span
         className="goal-bar"
         role="progressbar"
-        aria-label={`Time logged for ${goal.title}`}
+        aria-label={`Amount logged for ${goal.title}`}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.min(100, Math.round(p.percent))}
-        aria-valuetext={`${formatHours(p.logged)} of ${formatHours(goal.targetHours)}`}
+        aria-valuetext={`${formatAmount(p.logged, goal.unit)} of ${formatAmount(goal.targetAmount, goal.unit)}`}
       >
         <span className={`goal-fill${p.status === 'behind' ? ' is-behind' : ''}`} style={{ width: `${Math.min(100, p.percent)}%` }} />
         {showPace && <span className="goal-pace" style={{ left: `${p.pacePercent}%` }} title="Where you should be today" />}
@@ -202,7 +202,7 @@ function yearlySummary(goal: YearlyGoal, today: string): Summary {
     ),
     figure: `${p.percent.toFixed(0)}%`,
     figureClass: p.status === 'done' ? 'goal-done' : '',
-    sub: `${formatHours(p.logged)} of ${formatHours(goal.targetHours)}`,
+    sub: `${formatAmount(p.logged, goal.unit)} of ${formatAmount(goal.targetAmount, goal.unit)}`,
   };
 }
 
@@ -211,7 +211,7 @@ function untargetedSummary(goal: YearlyGoal, today: string): Summary {
   const s = goal.daily ? streak(goal, today) : null;
   const checkInTotal = goal.serverStats ? s?.current ?? 0 : goal.checkIns.length;
   return {
-    status: s ? `Best streak ${formatDays(s.best)}` : 'No hour target',
+    status: s ? `Best streak ${formatDays(s.best)}` : 'No unit target',
     statusClass: 'is-muted',
     bar: null,
     figure: formatDays(checkInTotal),
@@ -241,42 +241,46 @@ function deadlineSummary(goal: DeadlineGoal, today: string): Summary {
     ),
     figure: deadlineLabel(daysLeft, state),
     figureClass: state === 'done' ? 'goal-done' : state === 'overdue' ? 'is-negative' : state === 'due-today' ? 'is-warning' : '',
-    sub: `${todos.total ? `${todos.done} of ${todos.total} todos` : 'No todos'} · ${formatHours(loggedHours(goal))}`,
+    sub: `${todos.total ? `${todos.done} of ${todos.total} todos` : 'No todos'} · ${formatAmount(loggedAmount(goal), goal.unit)}`,
   };
 }
 
 function LogTimeForm({ goal, today, onLog }: { goal: Goal; today: string; onLog: (log: TimeLog) => void }) {
   const year = goalYear(goal);
   const maxDate = year === Number(today.slice(0, 4)) ? today : `${year}-12-31`;
-  const [hours, setHours] = useState('');
+  const [amount, setAmount] = useState('');
   const [date, setDate] = useState(maxDate);
   const [error, setError] = useState<string | null>(null);
-  const hoursId = `log-hours-${goal.id}`;
+  const amountId = `log-amount-${goal.id}`;
   const dateId = `log-date-${goal.id}`;
   const errorId = `log-error-${goal.id}`;
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const h = parseHours(hours);
-    if (!(h > 0 && h <= 24)) return setError('Enter between 0.25 and 24 hours.');
+    const value = parseAmount(amount);
+    if (!(value > 0 && value <= (goal.unit === 'hours' ? 24 : 999999.99))) {
+      return setError(goal.unit === 'hours' ? 'Enter between 0.25 and 24 hours.' : 'Enter an amount greater than 0 and no more than 999,999.99.');
+    }
+    if (Math.round(value * 100) / 100 !== value) return setError('Enter no more than 2 decimal places.');
+    if (goal.unit === 'hours' && Math.round(value * 4) / 4 !== value) return setError('Hours must be logged in quarter-hour steps.');
     if (!date || date < goal.startDate || date > maxDate) return setError(`Pick a date from ${formatDayHeading(goal.startDate)} up to today.`);
-    onLog({ id: crypto.randomUUID(), date, hours: Math.round(h * 4) / 4 });
-    setHours('');
+    onLog({ id: crypto.randomUUID(), date, amount: value });
+    setAmount('');
     setError(null);
   }
 
   return (
-    <form className="log-form" onSubmit={submit} noValidate aria-label={`Log time for ${goal.title}`}>
+    <form className="log-form" onSubmit={submit} noValidate aria-label={`Log progress for ${goal.title}`}>
       <div className="field">
-        <label htmlFor={hoursId}>Hours</label>
+        <label htmlFor={amountId}>{goal.unit === 'hours' ? 'Hours' : `Amount (${goal.unit})`}</label>
         <input
-          id={hoursId}
+          id={amountId}
           className="input input-sm num"
           inputMode="decimal"
           autoComplete="off"
-          placeholder="1.5"
-          value={hours}
-          onChange={(e) => { setHours(e.target.value); setError(null); }}
+          placeholder={goal.unit === 'hours' ? '1.5' : 'e.g. 5'}
+          value={amount}
+          onChange={(e) => { setAmount(e.target.value); setError(null); }}
           aria-invalid={!!error}
           aria-describedby={error ? errorId : undefined}
         />
@@ -285,7 +289,7 @@ function LogTimeForm({ goal, today, onLog }: { goal: Goal; today: string; onLog:
         <label htmlFor={dateId}>Date</label>
         <input id={dateId} type="date" className="input input-sm" value={date} min={goal.startDate} max={maxDate} onChange={(e) => setDate(e.target.value)} />
       </div>
-      <button type="submit" className="btn btn-secondary btn-sm">Log time</button>
+      <button type="submit" className="btn btn-secondary btn-sm">{goal.unit === 'hours' ? 'Log time' : 'Log amount'}</button>
       {error && <p id={errorId} className="form-msg is-error log-error">{error}</p>}
     </form>
   );
@@ -293,17 +297,17 @@ function LogTimeForm({ goal, today, onLog }: { goal: Goal; today: string; onLog:
 
 const LOG_PREVIEW = 10;
 
-function TimeLogList({ logs, onRemove }: { logs: TimeLog[]; onRemove: (id: string) => void }) {
+function TimeLogList({ logs, unit, onRemove }: { logs: TimeLog[]; unit: string; onRemove: (id: string) => void }) {
   const recent = [...logs].sort((a, b) => b.date.localeCompare(a.date)).slice(0, LOG_PREVIEW);
   return (
     <details className="goal-logs">
-      <summary>Time log · {logs.length} {logs.length === 1 ? 'entry' : 'entries'}</summary>
+      <summary>{unit === 'hours' ? 'Time log' : 'Progress log'} · {logs.length} {logs.length === 1 ? 'entry' : 'entries'}</summary>
       <ul>
         {recent.map((l) => (
           <li key={l.id} className="goal-log">
             <span>{formatDayHeading(l.date)}</span>
-            <span className="num">{formatHours(l.hours)}</span>
-            <button type="button" className="icon-btn icon-btn-quiet" onClick={() => onRemove(l.id)} aria-label={`Remove ${formatHours(l.hours)} on ${formatDayHeading(l.date)}`}>
+            <span className="num">{formatAmount(l.amount, unit)}</span>
+            <button type="button" className="icon-btn icon-btn-quiet" onClick={() => onRemove(l.id)} aria-label={`Remove ${formatAmount(l.amount, unit)} on ${formatDayHeading(l.date)}`}>
               <CrossIcon />
             </button>
           </li>
@@ -317,7 +321,8 @@ function TimeLogList({ logs, onRemove }: { logs: TimeLog[]; onRemove: (id: strin
 function EditGoalForm({ goal, year, onSave, onCancel }: { goal: Goal; year: number; onSave: (g: Goal) => void; onCancel: () => void }) {
   const [title, setTitle] = useState(goal.title);
   const [daily, setDaily] = useState(goal.daily);
-  const [hours, setHours] = useState(goal.kind === 'yearly' && goal.targetHours !== null ? String(goal.targetHours) : '');
+  const [target, setTarget] = useState(goal.kind === 'yearly' && goal.targetAmount !== null ? String(goal.targetAmount) : '');
+  const [unit, setUnit] = useState(goal.unit);
   const [deadline, setDeadline] = useState(goal.kind === 'deadline' ? goal.deadline : '');
   const [error, setError] = useState<string | null>(null);
   const id = (f: string) => `edit-${f}-${goal.id}`;
@@ -326,10 +331,11 @@ function EditGoalForm({ goal, year, onSave, onCancel }: { goal: Goal; year: numb
     e.preventDefault();
     if (!title.trim()) return setError('Give the goal a title.');
     if (goal.kind === 'yearly') {
-      const h = hours.trim() ? parseHours(hours) : null;
-      if (h !== null && !(h >= 1 && h <= 8784)) return setError('Enter a target between 1 and 8,784 hours, or leave it empty.');
-      if (h === null && !daily) return setError('Without hours, tick “Do it daily” so the goal tracks a day streak.');
-      onSave({ ...goal, title: title.trim(), daily, targetHours: h === null ? null : Math.round(h) });
+      const amount = target.trim() ? parseAmount(target) : null;
+      if (amount !== null && !(amount >= 0.01 && amount <= 9999999999.99)) return setError('Enter a target between 0.01 and 9,999,999,999.99, or leave it empty.');
+      if (amount !== null && Math.round(amount * 100) / 100 !== amount) return setError('Enter a target with no more than 2 decimal places.');
+      if (amount === null && !daily) return setError('Without a target, tick “Do it daily” so the goal tracks a day streak.');
+      onSave({ ...goal, title: title.trim(), daily, targetAmount: amount, unit });
     } else {
       if (!deadline || !deadline.startsWith(`${year}-`) || deadline < goal.startDate) {
         return setError(`Pick a deadline from ${formatDayHeading(goal.startDate)} to 31 Dec ${year}.`);
@@ -346,8 +352,14 @@ function EditGoalForm({ goal, year, onSave, onCancel }: { goal: Goal; year: numb
       </div>
       {goal.kind === 'yearly' ? (
         <div className="field">
-          <label htmlFor={id('hours')}>Hours in {year} <span className="field-optional">(optional)</span></label>
-          <input id={id('hours')} className="input input-sm num" inputMode="numeric" value={hours} onChange={(e) => setHours(e.target.value)} />
+          <span className="field-label">Target in {year} <span className="field-optional">(optional)</span></span>
+          <div className="goal-target-fields">
+            <input id={id('target')} className="input input-sm num" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} aria-label={`Target amount in ${year}`} />
+            <select id={id('unit')} className="input input-sm" value={unit} onChange={(e) => setUnit(e.target.value)} aria-label="Target unit">
+              {!GOAL_UNITS.some((goalUnit) => goalUnit === unit) && <option value={unit}>{unit} (current)</option>}
+              {GOAL_UNITS.map((goalUnit) => <option key={goalUnit} value={goalUnit}>{goalUnit}</option>)}
+            </select>
+          </div>
         </div>
       ) : (
         <div className="field">
@@ -357,7 +369,7 @@ function EditGoalForm({ goal, year, onSave, onCancel }: { goal: Goal; year: numb
       )}
       <label className="daily-check">
         <input type="checkbox" checked={daily} onChange={(e) => setDaily(e.target.checked)} />
-        <span>Do it daily <span className="daily-check-hint">· {goal.kind === 'yearly' && !hours.trim() ? 'required without hours' : 'track a day streak'}</span></span>
+        <span>Do it daily <span className="daily-check-hint">· {goal.kind === 'yearly' && !target.trim() ? 'required without a target' : 'track a day streak'}</span></span>
       </label>
       <div className="goal-actions">
         <button type="submit" className="btn btn-secondary btn-sm">Save</button>

@@ -1,25 +1,27 @@
 export type GoalKind = 'yearly' | 'deadline';
 
+export const GOAL_UNITS = ['hours', 'km', 'counts'] as const;
+
 export interface Todo {
   id: string;
   text: string;
   done: boolean;
 }
 
-/** Time spent on a whole-year goal on one day. */
+/** A quantity logged toward a goal on one day. */
 export interface TimeLog {
   id: string;
   /** Local date, YYYY-MM-DD */
   date: string;
-  hours: number;
+  amount: number;
 }
 
 export interface GoalServerStats {
-  loggedHours: number;
+  loggedAmount: number;
   pace: {
     percent: number;
     pacePercent: number;
-    diffHours: number;
+    diffAmount: number;
     perDayNeeded: number;
     status: 'done' | 'not-started' | 'ahead' | 'on-track' | 'behind' | 'missed';
   } | null;
@@ -34,18 +36,20 @@ interface GoalBase {
   startDate: string;
   /** Done every day: shows the current and best streak of consecutive days with time logged. */
   daily: boolean;
-  /** Time spent on the goal, one entry per day logged. */
+  /** Unit used by target and log amounts; deadline goals always use hours. */
+  unit: string;
+  /** Amount logged on the goal, one entry per day. */
   logs: TimeLog[];
   todos: Todo[];
   serverStats?: GoalServerStats;
 }
 
-/** A goal for the whole year, e.g. reading 365 hours in 2027, or meditating daily with no hour target. */
+/** A whole-year goal with an optional unit-based target or daily check-in. */
 export interface YearlyGoal extends GoalBase {
   kind: 'yearly';
   year: number;
-  /** Time budget for the year; null when only the daily streak counts (a check-in goal). */
-  targetHours: number | null;
+  /** Amount target for the year; null when only the daily streak counts (a check-in goal). */
+  targetAmount: number | null;
   /** Local dates (YYYY-MM-DD) ticked "done" on a check-in goal; its streak counts these instead of the time log. */
   checkIns: string[];
 }

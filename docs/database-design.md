@@ -126,7 +126,8 @@ erDiagram
         DATE start_date "the day it was added"
         SMALLINT goal_year "generated: YEAR(start_date)"
         BOOLEAN is_daily "track a day streak"
-        SMALLINT target_hours "yearly only, optional, 1-8784"
+        DECIMAL target_amount "yearly only, optional"
+        VARCHAR target_unit "custom yearly unit; legacy goals default to hours"
         DATE deadline "deadline only, same year"
     }
     goal_todo {
@@ -139,7 +140,7 @@ erDiagram
         BIGINT id PK
         BIGINT goal_id FK
         DATE logged_on
-        DECIMAL hours "0.25-24, quarter hours"
+        DECIMAL amount "logged toward the goal in its unit"
     }
     goal_check_in {
         BIGINT goal_id PK, FK
@@ -149,22 +150,22 @@ erDiagram
 
 | Table | One row per | Key rules | UI |
 |---|---|---|---|
-| `goal` | goal | `kind` is `yearly` (no `deadline`; `target_hours` optional only when `is_daily`) or `deadline` (needs `deadline` on or after `start_date` in the same year, no `target_hours`); title not blank | Goal list rows, "Add a goal" form, Edit goal |
+| `goal` | goal | `kind` is `yearly` (no `deadline`; `target_amount` optional only when `is_daily`) or `deadline` (needs `deadline` on or after `start_date` in the same year, no `target_amount`); title not blank | Goal list rows, "Add a goal" form, Edit goal |
 | `goal_todo` | todo | Text not blank; deleted with its goal | Todo list in an expanded goal; "X of Y todos" |
-| `goal_time_log` | time entry | `hours` in quarter steps from 0.25 to 24; several entries per day allowed; deleted with its goal | Log time, Time log list, time panels, streaks |
-| `goal_check_in` | day ticked done | Primary key `(goal_id, done_on)`, so a day is ticked once; only for check-in goals (daily, yearly, no `target_hours`), checked by the API; deleted with its goal | "Done today" box and the streak of a check-in goal |
+| `goal_time_log` | amount entry | Positive amount up to 999,999.99; hours retain quarter-step and 24-hour daily limits; several entries per day allowed; deleted with its goal | Log amount, progress log, monthly progress panel, streaks |
+| `goal_check_in` | day ticked done | Primary key `(goal_id, done_on)`, so a day is ticked once; only for check-in goals (daily, yearly, no `target_amount`), checked by the API; deleted with its goal | "Done today" box and the streak of a check-in goal |
 
 ### Goals design decisions
 
-- **One `goal` table with a `kind` column**, not a table per kind. Both kinds share the title, start date, daily flag, todos and time log; only one column differs (`target_hours` or `deadline`). A `CHECK` makes sure a deadline goal has a deadline and no target, and a yearly goal no deadline; `target_hours` may be empty only for a daily yearly goal, which then tracks just its streak.
+- **One `goal` table with a `kind` column**, not a table per kind. Both kinds share the title, start date, daily flag, todos and logs; only one column differs (`target_amount` or `deadline`). Yearly goals can set a target unit (default `hours`); deadline goals use hours. A `CHECK` makes sure a deadline goal has a deadline and no target, and a yearly goal no deadline; `target_amount` may be empty only for a daily yearly goal, which then tracks just its streak.
 - **`goal_year` is a stored generated column** from `start_date`, so a goal always belongs to the year it starts in and the page can filter and index by year directly.
-- **Hours are `DECIMAL(4,2)`**, exact for the UI's 15-minute steps (`hours * 4` must be a whole number). Map them to `BigDecimal` in Java.
+- **Amounts are `DECIMAL(12,2)`**, mapped to `BigDecimal` in Java. Hour-based goals retain quarter-hour increments and the 24-hour daily cap; custom units allow two decimal places.
 - **Todos and logs are deleted with their goal** (`ON DELETE CASCADE`), so removing a goal is one `DELETE`.
-- **Progress, pace, status and streaks are calculated, not stored.** Logged hours, todo counts, month totals and streaks come from the rows (see the Goals queries in `queries.sql`). A goal has at most a few hundred log rows a year.
+- **Progress, pace, status and streaks are calculated, not stored.** Logged amounts, todo counts, monthly amounts and streaks come from the rows (see the Goals queries in `queries.sql`). Amounts from different units are displayed separately, never added together.
 - **Streaks count distinct days.** The current streak is the run of consecutive logged days ending today, or yesterday while today is still open; otherwise it is 0. The best streak is the longest run. A missed day starts the count again from 1.
-- **Check-ins are their own table**, not time logs with 0 hours: a check-in goal has no hours, and `goal_time_log` keeps its `hours > 0` rule. A check-in goal's streak counts `done_on` days; other daily goals count `logged_on` days.
+- **Check-ins are their own table**, not zero-value logs: a check-in goal has no target, and `goal_time_log` keeps its `amount > 0` rule. A check-in goal's streak counts `done_on` days; other daily goals count `logged_on` days.
 - **Rules the database cannot check are checked by the API:** a log date must be between the goal's `start_date` and 31 December of its year, and not in the future.
-- **Indexes:** `goal (goal_year, kind)` for the year list; `goal_time_log (goal_id, logged_on, hours)` covers totals, month totals and streaks; `goal_todo (goal_id, is_done)` covers todo counts.
+- **Indexes:** `goal (goal_year, kind)` for the year list; `goal_time_log (goal_id, logged_on, amount)` covers totals, month totals and streaks; `goal_todo (goal_id, is_done)` covers todo counts.
 
 ### Goals page and where its data comes from
 
@@ -178,7 +179,7 @@ erDiagram
 | Tick / untick "Done today" (check-in goal) | `INSERT IGNORE`, `DELETE` on `goal_check_in` | `goal_check_in` days by goal |
 | Goal list rows | — | `goal` by `goal_year`, with summed hours and todo counts |
 | Streak badge and details | — | Distinct `logged_on` days per daily goal (gaps and islands) |
-| Time on whole-year / deadline goals | — | `goal_time_log` grouped by kind, goal and month (check-in goals left out) |
+| Monthly goal progress | — | `goal_time_log` grouped by goal and month (check-in goals left out; units stay separate) |
 | KPI strip | — | Calculated by the app from the goal list |
 | Year arrows | — | `MIN(goal_year)` |
 

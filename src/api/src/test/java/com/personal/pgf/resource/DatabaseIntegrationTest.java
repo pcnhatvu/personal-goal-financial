@@ -16,6 +16,7 @@ import java.sql.Statement;
 import java.util.Map;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
@@ -126,37 +127,36 @@ class DatabaseIntegrationTest {
 
     @Test
     void goalsFlow() {
-        int readId = post("/api/goals", "{\"kind\":\"yearly\",\"year\":2027,\"title\":\"Read\",\"daily\":true,\"targetHours\":100}");
+        int readId = post("/api/goals", "{\"kind\":\"yearly\",\"year\":2027,\"title\":\"Read\",\"daily\":true,\"targetAmount\":100,\"unit\":\"books\"}");
         int awsId = post("/api/goals", "{\"kind\":\"deadline\",\"year\":2027,\"title\":\"AWS\",\"daily\":false,\"deadline\":\"2027-06-30\"}");
-        post("/api/goals", "{\"kind\":\"yearly\",\"year\":2028,\"title\":\"Plan\",\"daily\":false,\"targetHours\":10}");
+        post("/api/goals", "{\"kind\":\"yearly\",\"year\":2028,\"title\":\"Plan\",\"daily\":false,\"targetAmount\":10,\"unit\":\"km\"}");
 
-        post("/api/goals/" + readId + "/time-logs", "{\"loggedOn\":\"2027-03-15\",\"hours\":1.5}");
-        post("/api/goals/" + readId + "/time-logs", "{\"loggedOn\":\"2027-03-15\",\"hours\":0.25}");
-        int removedLog = post("/api/goals/" + readId + "/time-logs", "{\"loggedOn\":\"2027-03-15\",\"hours\":2}");
+        post("/api/goals/" + readId + "/time-logs", "{\"loggedOn\":\"2027-03-15\",\"amount\":1.5}");
+        post("/api/goals/" + readId + "/time-logs", "{\"loggedOn\":\"2027-03-15\",\"amount\":0.25}");
+        int removedLog = post("/api/goals/" + readId + "/time-logs", "{\"loggedOn\":\"2027-03-15\",\"amount\":2}");
         given().when().delete("/api/goals/" + readId + "/time-logs/" + removedLog).then().statusCode(204);
         given().when().delete("/api/goals/" + awsId + "/time-logs/" + removedLog).then().statusCode(404);
-        post("/api/goals/" + awsId + "/time-logs", "{\"loggedOn\":\"2027-03-15\",\"hours\":3}");
+        post("/api/goals/" + awsId + "/time-logs", "{\"loggedOn\":\"2027-03-15\",\"amount\":3}");
 
         int todoId = post("/api/goals/" + awsId + "/todos", "{\"text\":\"Study\"}");
         given().contentType(ContentType.JSON).body("{\"text\":\"Study\",\"done\":true}")
                 .when().put("/api/goals/" + awsId + "/todos/" + todoId).then().statusCode(200).body("done", equalTo(true));
 
         given().when().get("/api/goals/" + readId).then().statusCode(200)
-                .body("startDate", equalTo("2027-03-15"), "loggedHours", equalTo(1.75f),
+                .body("startDate", equalTo("2027-03-15"), "loggedAmount", equalTo(1.75f), "unit", equalTo("books"),
                         "streak.current", equalTo(1), "streak.loggedToday", equalTo(true));
         given().when().get("/api/goals/" + readId + "/time-logs").then().body("$", hasSize(2));
         given().when().get("/api/goals?year=2027").then().statusCode(200)
                 .body("$", hasSize(2), "[1].due.state", equalTo("done"));
 
-        given().contentType(ContentType.JSON).body("{\"title\":\"Read more\",\"daily\":false,\"targetHours\":120}")
+        given().contentType(ContentType.JSON).body("{\"title\":\"Read more\",\"daily\":false,\"targetAmount\":120,\"unit\":\"books\"}")
                 .when().put("/api/goals/" + readId).then().statusCode(200)
                 .body("title", equalTo("Read more"), "streak", nullValue());
 
         given().when().get("/api/goals/summaries/years/2027").then().statusCode(200)
                 .body("counts.total", equalTo(2), "counts.completed", equalTo(1),
-                        "hours.logged", equalTo(1.75f), "hours.planned", equalTo(120),
-                        "time.yearly.months[2].total", equalTo(1.75f),
-                        "time.deadline.months[2].total", equalTo(3.0f));
+                        "time.months[2].byGoal.goalId", contains(awsId, readId),
+                        "time.months[2].byGoal.amount", contains(3.0f, 1.75f));
         given().when().get("/api/goals/years").then().body("firstYear", equalTo(2027), "lastYear", equalTo(2028));
 
         int meditateId = post("/api/goals", "{\"kind\":\"yearly\",\"year\":2027,\"title\":\"Meditate\",\"daily\":true}");

@@ -5,22 +5,23 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
-/** The goal table, with the hours logged on each goal. */
+/** The goal table, with the amounts logged on each goal. */
 @ApplicationScoped
 public class GoalRepository {
 
-    /** A goal row plus the sum of its time log. {@code targetHours} or {@code deadline} is null, by kind. */
+    /** A goal row plus its target and the sum of its logs. {@code targetAmount} or {@code deadline} is null, by kind. */
     public record GoalRow(long id, String kind, int year, String title, LocalDate startDate, boolean daily,
-                          Integer targetHours, LocalDate deadline, double loggedHours) {
+                          BigDecimal targetAmount, String unit, LocalDate deadline, double loggedAmount) {
     }
 
     private static final String SELECT = "SELECT g.id, g.kind, g.goal_year, g.title, g.start_date, g.is_daily, "
-            + "g.target_hours, g.deadline, "
-            + "COALESCE((SELECT SUM(l.hours) FROM goal_time_log l WHERE l.goal_id = g.id), 0) AS logged_hours "
+            + "g.target_amount, g.target_unit, g.deadline, "
+            + "COALESCE((SELECT SUM(l.amount) FROM goal_time_log l WHERE l.goal_id = g.id), 0) AS logged_amount "
             + "FROM goal g ";
 
     private final Jdbc jdbc;
@@ -43,14 +44,14 @@ public class GoalRepository {
         return jdbc.queryOne("SELECT COALESCE(MIN(goal_year), ?) FROM goal", rs -> rs.getInt(1), fallback).orElse(fallback);
     }
 
-    public long insert(String kind, String title, LocalDate startDate, boolean daily, Integer targetHours, LocalDate deadline) {
-        return jdbc.insert("INSERT INTO goal (kind, title, start_date, is_daily, target_hours, deadline) VALUES (?, ?, ?, ?, ?, ?)",
-                kind, title, startDate, daily, targetHours, deadline);
+    public long insert(String kind, String title, LocalDate startDate, boolean daily, BigDecimal targetAmount, String unit, LocalDate deadline) {
+        return jdbc.insert("INSERT INTO goal (kind, title, start_date, is_daily, target_amount, target_unit, deadline) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                kind, title, startDate, daily, targetAmount, unit, deadline);
     }
 
-    public boolean update(long id, String title, boolean daily, Integer targetHours, LocalDate deadline) {
-        return jdbc.update("UPDATE goal SET title = ?, is_daily = ?, target_hours = ?, deadline = ? WHERE id = ?",
-                title, daily, targetHours, deadline, id) > 0;
+    public boolean update(long id, String title, boolean daily, BigDecimal targetAmount, String unit, LocalDate deadline) {
+        return jdbc.update("UPDATE goal SET title = ?, is_daily = ?, target_amount = ?, target_unit = ?, deadline = ? WHERE id = ?",
+                title, daily, targetAmount, unit, deadline, id) > 0;
     }
 
     /** Also removes the goal's todos and time logs (ON DELETE CASCADE). */
@@ -59,10 +60,9 @@ public class GoalRepository {
     }
 
     static GoalRow map(ResultSet rs) throws SQLException {
-        Integer targetHours = rs.getObject("target_hours", Integer.class);
         return new GoalRow(rs.getLong("id"), rs.getString("kind"), rs.getInt("goal_year"), rs.getString("title"),
                 rs.getObject("start_date", LocalDate.class), rs.getBoolean("is_daily"),
-                targetHours, rs.getObject("deadline", LocalDate.class),
-                rs.getDouble("logged_hours"));
+                rs.getBigDecimal("target_amount"), rs.getString("target_unit"), rs.getObject("deadline", LocalDate.class),
+                rs.getDouble("logged_amount"));
     }
 }

@@ -88,17 +88,17 @@ The conventions above apply, plus:
 | `GET /api/goals/{id}` | One goal, same shape | Used to refresh one row after a write |
 
 A goal in these responses:
-- `id`, `kind`, `year`, `title`, `startDate`, `daily`, `targetHours` (yearly, `null` when there is no hour target) or `deadline` (deadline), the other one `null`; `pace` only when there is a `targetHours`
-- `loggedHours`, `todos[] {id, text, done}`, `todosDone`, `todosTotal`
-- `pace` for whole-year goals, otherwise `null`: `{percent, pacePercent, diffHours, perDayNeeded, status}`; `status` is `done`, `not-started`, `ahead`, `on-track` (within 2% of the target or half an hour), `behind` or `missed`
+- `id`, `kind`, `year`, `title`, `startDate`, `daily`, `targetAmount`, `unit` (yearly goals; target can be `null` for a daily check-in), or `deadline` (deadline goals); deadline goals use the `hours` unit
+- `loggedAmount`, `todos[] {id, text, done}`, `todosDone`, `todosTotal`
+- `pace` for whole-year goals with a target, otherwise `null`: `{percent, pacePercent, diffAmount, perDayNeeded, status}`; `status` is `done`, `not-started`, `ahead`, `on-track` (within 2% of the target or half a unit), `behind` or `missed`
 - `due` for deadline goals, otherwise `null`: `{daysLeft, state}`; `state` is `done` (every todo ticked), `upcoming`, `due-today` or `overdue`
 - `streak` for daily goals, otherwise `null`: `{current, best, loggedToday}`. `current` is the run of consecutive logged days (ticked days for a check-in goal) ending today, or yesterday while today is not logged yet; a missed day makes it `0`
 
 ### Goals
 | Method and path | Purpose | Notes |
 |---|---|---|
-| `POST /api/goals` | Add a goal | Body `{kind, year, title, daily, targetHours?, deadline?}`. `year` from the first year up to `lastYear`. Yearly: optional `targetHours` 1–8784, no `deadline`; without `targetHours`, `daily` must be `true` (a streak-only goal). Deadline: `deadline` from the start date to 31 Dec of `year`, no `targetHours`. Title trimmed, 1–100 characters |
-| `PUT /api/goals/{id}` | Edit goal (title, target or deadline, daily) | Body `{title, daily, targetHours?, deadline?}` with the same rules for the goal's kind. Returns the goal with fresh calculated fields |
+| `POST /api/goals` | Add a goal | Body `{kind, year, title, daily, targetAmount?, unit?, deadline?}`. `year` from the first year up to `lastYear`. Yearly: optional target from 0.01 to 9,999,999,999.99 and a unit (up to 24 characters; defaults to `hours`); without a target, `daily` must be `true` (a streak-only goal). Deadline: `deadline` from the start date to 31 Dec of `year`, no target, and logs use hours. Title trimmed, 1–100 characters |
+| `PUT /api/goals/{id}` | Edit goal (title, target or deadline, daily) | Body `{title, daily, targetAmount?, unit?, deadline?}` with the same rules for the goal's kind. Returns the goal with fresh calculated fields |
 | `DELETE /api/goals/{id}` | Remove goal | Its todos and time logs go with it (`ON DELETE CASCADE`) |
 
 ### Todos
@@ -111,12 +111,12 @@ A goal in these responses:
 ### Time logs
 | Method and path | Purpose | Notes |
 |---|---|---|
-| `GET /api/goals/{id}/time-logs` | Time log list of an expanded goal, newest first | `[{id, loggedOn, hours}]` |
-| `POST /api/goals/{id}/time-logs` | Log time | Body `{loggedOn, hours}`. `loggedOn` from the goal's start date to the earlier of today and 31 Dec of its year. `hours` 0.25–24 in quarter steps, and the goal's total for that day must stay ≤ 24. Several entries per day are allowed |
+| `GET /api/goals/{id}/time-logs` | Log list of an expanded goal, newest first | `[{id, loggedOn, amount}]`; the goal supplies the unit |
+| `POST /api/goals/{id}/time-logs` | Log an amount | Body `{loggedOn, amount}`. `loggedOn` from the goal's start date to the earlier of today and 31 Dec of its year. Amounts are 0.01–999,999.99 with up to two decimals; when the unit is `hours`, entries must be quarter-hour steps and the day's total must stay ≤ 24. Several entries per day are allowed |
 | `DELETE /api/goals/{id}/time-logs/{logId}` | Remove a log entry | |
 
 ### Check-ins
-A whole-year goal without `targetHours` (always daily) is a check-in goal: the UI shows a "Done today" box instead of
+A whole-year goal without `targetAmount` (always daily) is a check-in goal: the UI shows a "Done today" box instead of
 the time log and todos, and its `streak` counts ticked days instead of logged days.
 
 | Method and path | Purpose | Notes |
@@ -127,11 +127,10 @@ the time log and todos, and its `streak` counts ticked days instead of logged da
 ### Goals summary (read-only)
 | Method and path | Feeds | Content |
 |---|---|---|
-| `GET /api/goals/summaries/years/2027` | KPI strip and both "Time on … goals" panels | `isPartial`; `counts {total, yearly, deadline, completed}`; `hours {logged, planned, percent}` (whole-year goals; `planned` and `percent` count only goals with an hour target, `percent` `null` when nothing is planned); `todos {done, total}`; `nextDeadline {goalId, title, deadline, daysLeft, state}` or `null`; `time {yearly, deadline}`, each with `goals[] {goalId, title, colorIndex}` and `months[12] {month, isFuture, total, byGoal[] {goalId, hours}}` |
+| `GET /api/goals/summaries/years/2027` | KPI strip and monthly goal progress panel | `isPartial`; `counts {total, yearly, deadline, completed}`; `todos {done, total}`; `nextDeadline {goalId, title, deadline, daysLeft, state}` or `null`; `time {goals[] {goalId, title, unit, colorIndex}, months[12] {month, isFuture, byGoal[] {goalId, amount}}}`. Per-goal amounts are not combined because units can differ |
 
-`colorIndex` is the goal's position in its list, so the donut and legend keep the same colours as before.
-`byGoal` lists only goals with time in that month. The panel's default month (the current month, December for past
-years, January for future years) stays in the UI.
+`colorIndex` is the goal's position in the list. `byGoal` lists only goals with an amount in that month. The panel's
+default month (the current month, December for past years, January for future years) stays in the UI.
 
 ### How the Goals page uses it
 

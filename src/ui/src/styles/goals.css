@@ -27,6 +27,8 @@
 .add-goal-kind .chips { flex-wrap: nowrap; }
 .add-goal-name { grid-area: name; }
 .add-goal-target { grid-area: target; }
+.add-goal-target > .field-label { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--text-muted); }
+.goal-target-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(7rem, 0.7fr); gap: var(--space-2); }
 .add-goal-submit { grid-area: action; }
 .add-goal-msg { grid-area: msg; }
 .add-goal-msg:empty { display: none; }
@@ -241,38 +243,36 @@
 .time-breakdown { display: grid; gap: var(--space-5); }
 .time-breakdown .card-head { margin: 0; }
 .month-strip { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-1); }
-.month-bar {
+.month-picker-button {
   display: grid;
-  grid-template-rows: auto 64px auto;
   justify-items: center;
   gap: var(--space-1);
   min-width: 0;
-  padding: var(--space-2) 0;
+  min-height: var(--control-h-lg);
+  padding: var(--space-2);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
-  background: transparent;
+  background: var(--surface);
   color: var(--text-muted);
   cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out);
 }
-.month-bar:hover { background: var(--surface-sunken); }
-.month-bar.is-active { background: var(--accent-soft); border-color: var(--focus-ring); color: var(--text); }
-.month-bar-value { min-height: 1lh; font-size: var(--text-xs); }
-.month-bar-track { display: flex; align-items: flex-end; width: min(100%, 1.5rem); height: 100%; border-radius: var(--radius-sm); background: var(--surface-sunken); overflow: hidden; }
-.month-bar-track span { display: block; width: 100%; background: var(--accent); }
-.month-bar.is-active .month-bar-track span { background: var(--accent-hover); }
-.month-bar-label { font-size: var(--text-xs); }
-.time-row { cursor: default; }
-.time-row:hover { background: transparent; }
+.month-picker-button:hover { background: var(--surface-sunken); }
+.month-picker-button.is-active { background: var(--accent-soft); border-color: var(--focus-ring); color: var(--text); }
+.month-picker-count { font-size: var(--text-xs); color: var(--text-subtle); }
+.goal-month-list { display: grid; gap: var(--space-1); }
+.goal-month-row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); min-height: var(--control-h-lg); padding: var(--space-2); border-radius: var(--radius-md); }
+.goal-month-row:hover { background: var(--surface-sunken); }
+.goal-month-name { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.goal-month-amount { flex: none; font-weight: var(--weight-semibold); }
 @media (min-width: 1025px) {
   .time-breakdown .breakdown-body { grid-template-columns: auto minmax(0, 40rem); justify-content: start; align-items: center; gap: var(--space-8); padding-left: var(--space-5); }
 }
 @media (max-width: 760px) {
   .month-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); row-gap: var(--space-2); }
-  .month-bar { grid-template-rows: auto 40px auto; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .month-bar { transition: none; }
+  .month-picker-button { transition: none; }
 }
 /* ---------- Daily goals: streaks ---------- */
 .daily-check { display: inline-flex; align-items: center; gap: var(--space-2); justify-self: start; min-height: var(--control-h); font-size: var(--text-sm); cursor: pointer; }

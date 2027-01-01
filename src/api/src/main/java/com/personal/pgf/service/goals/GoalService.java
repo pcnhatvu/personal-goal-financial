@@ -43,6 +43,7 @@ public class GoalService {
     public static final String DEADLINE = "deadline";
     private static final BigDecimal MAX_DAY_HOURS = BigDecimal.valueOf(24);
     private static final BigDecimal FOUR = BigDecimal.valueOf(4);
+    private static final String HOURS = "hours";
 
     private final GoalRepository goals;
     private final GoalTodoRepository todos;
@@ -59,9 +60,9 @@ public class GoalService {
         this.clock = clock;
     }
 
-    /** A daily whole-year goal without an hour target: ticked "done" per day instead of logging time. */
-    public static boolean isCheckInGoal(String kind, Integer targetHours) {
-        return YEARLY.equals(kind) && targetHours == null;
+    /** A daily whole-year goal without a target: ticked "done" per day instead of logging an amount. */
+    public static boolean isCheckInGoal(String kind, BigDecimal targetAmount) {
+        return YEARLY.equals(kind) && targetAmount == null;
     }
 
     public GoalYearRange years() {
@@ -89,7 +90,7 @@ public class GoalService {
             if (kind != null && !kind.equals(row.kind())) {
                 continue;
             }
-            Map<Long, List<LocalDate>> streakDays = isCheckInGoal(row.kind(), row.targetHours()) ? checkInsByGoal : daysByGoal;
+            Map<Long, List<LocalDate>> streakDays = isCheckInGoal(row.kind(), row.targetAmount()) ? checkInsByGoal : daysByGoal;
             Goal goal = toGoal(row, todosByGoal.getOrDefault(row.id(), List.of()), streakDays.getOrDefault(row.id(), List.of()), today);
             (YEARLY.equals(row.kind()) ? yearly : deadline).add(goal);
         }
@@ -112,15 +113,17 @@ public class GoalService {
         }
         // Today for the current year, otherwise 1 January of the chosen year (the UI's newGoalStartDate).
         LocalDate startDate = input.year() == today.getYear() ? today : LocalDate.of(input.year(), 1, 1);
-        checkKindFields(input.kind(), startDate, input.year(), input.targetHours(), input.deadline(), input.daily());
-        long id = goals.insert(input.kind(), input.title().trim(), startDate, input.daily(), input.targetHours(), input.deadline());
+        String unit = normalizeUnit(input.unit(), HOURS);
+        checkKindFields(input.kind(), startDate, input.year(), input.targetAmount(), unit, input.deadline(), input.daily());
+        long id = goals.insert(input.kind(), input.title().trim(), startDate, input.daily(), input.targetAmount(), unit, input.deadline());
         return load(id);
     }
 
     public Goal update(long id, GoalUpdateInput input) {
         GoalRow row = find(id);
-        checkKindFields(row.kind(), row.startDate(), row.year(), input.targetHours(), input.deadline(), input.daily());
-        if (!goals.update(id, input.title().trim(), input.daily(), input.targetHours(), input.deadline())) {
+        String unit = normalizeUnit(input.unit(), row.unit());
+        checkKindFields(row.kind(), row.startDate(), row.year(), input.targetAmount(), unit, input.deadline(), input.daily());
+        if (!goals.update(id, input.title().trim(), input.daily(), input.targetAmount(), unit, input.deadline())) {
             throw goalNotFound(id);
         }
         return load(id);
@@ -171,14 +174,19 @@ public class GoalService {
         if (day.isAfter(yearEnd)) {
             throw ApiException.badRequest("loggedOn", "must be in " + goal.year());
         }
-        BigDecimal hours = input.hours();
-        if (hours.multiply(FOUR).stripTrailingZeros().scale() > 0) {
-            throw ApiException.badRequest("hours", "must be in quarter-hour steps");
+        BigDecimal amount = input.amount();
+        if (amount.stripTrailingZeros().scale() > 2) {
+            throw ApiException.badRequest("amount", "must have no more than 2 decimal places");
         }
-        if (logs.dayTotal(goalId, day).add(hours).compareTo(MAX_DAY_HOURS) > 0) {
-            throw ApiException.badRequest("hours", "would make more than 24 hours on " + day);
+        if (HOURS.equals(goal.unit())) {
+            if (amount.multiply(FOUR).stripTrailingZeros().scale() > 0) {
+                throw ApiException.badRequest("amount", "must be in quarter-hour steps when the unit is hours");
+            }
+            if (logs.dayTotal(goalId, day).add(amount).compareTo(MAX_DAY_HOURS) > 0) {
+                throw ApiException.badRequest("amount", "would make more than 24 hours on " + day);
+            }
         }
-        return new TimeLog(logs.insert(goalId, day, hours), day, hours.doubleValue());
+        return new TimeLog(logs.insert(goalId, day, amount), day, amount.doubleValue());
     }
 
     public void deleteTimeLog(long goalId, long logId) {
@@ -207,8 +215,8 @@ public class GoalService {
 
     private GoalRow findCheckInGoal(long goalId) {
         GoalRow goal = find(goalId);
-        if (!isCheckInGoal(goal.kind(), goal.targetHours())) {
-            throw ApiException.badRequest("id", "is not a check-in goal (a whole-year goal without targetHours); log time instead");
+        if (!isCheckInGoal(goal.kind(), goal.targetAmount())) {
+            throw ApiException.badRequest("id", "is not a check-in goal (a whole-year goal without a target); log an amount instead");
         }
         return goal;
     }
@@ -239,7 +247,7 @@ public class GoalService {
     private Goal load(long id) {
         GoalRow row = find(id);
         List<LocalDate> days = !row.daily() ? List.of()
-                : isCheckInGoal(row.kind(), row.targetHours()) ? checkIns.daysByGoal(id) : logs.daysByGoal(id);
+                : isCheckInGoal(row.kind(), row.targetAmount()) ? checkIns.daysByGoal(id) : logs.daysByGoal(id);
         return toGoal(row, todos.findByGoal(id), days, today());
     }
 
@@ -250,40 +258,51 @@ public class GoalService {
     private static Goal toGoal(GoalRow row, List<Todo> goalTodos, List<LocalDate> days, LocalDate today) {
         int done = (int) goalTodos.stream().filter(Todo::done).count();
         int total = goalTodos.size();
-        YearlyPace pace = YEARLY.equals(row.kind()) && row.targetHours() != null
-                ? GoalCalculator.yearlyPace(row.startDate(), row.year(), row.targetHours(), row.loggedHours(), today)
+        YearlyPace pace = YEARLY.equals(row.kind()) && row.targetAmount() != null
+                ? GoalCalculator.yearlyPace(row.startDate(), row.year(), row.targetAmount().doubleValue(), row.loggedAmount(), today)
                 : null;
         DeadlineDue due = DEADLINE.equals(row.kind())
                 ? GoalCalculator.deadlineDue(row.deadline(), done, total, today)
                 : null;
         Streak streak = row.daily() ? GoalCalculator.streak(days, today) : null;
-        return new Goal(row.id(), row.kind(), row.year(), row.title(), row.startDate(), row.daily(), row.targetHours(),
-                row.deadline(), row.loggedHours(), goalTodos, done, total, pace, due, streak);
+        return new Goal(row.id(), row.kind(), row.year(), row.title(), row.startDate(), row.daily(), row.targetAmount(),
+                row.unit(), row.deadline(), row.loggedAmount(), goalTodos, done, total, pace, due, streak);
     }
 
-    private static void checkKindFields(String kind, LocalDate startDate, int year, Integer targetHours, LocalDate deadline, boolean daily) {
+    private static void checkKindFields(String kind, LocalDate startDate, int year, BigDecimal targetAmount, String unit, LocalDate deadline, boolean daily) {
         if (YEARLY.equals(kind)) {
             if (deadline != null) {
                 throw ApiException.badRequest("deadline", "must be empty for a yearly goal");
             }
-            // Without an hour target the daily streak is the only thing tracked.
-            if (targetHours == null && !daily) {
-                throw ApiException.badRequest("daily", "must be true for a yearly goal without targetHours");
+            if (targetAmount != null && targetAmount.stripTrailingZeros().scale() > 2) {
+                throw ApiException.badRequest("targetAmount", "must have no more than 2 decimal places");
+            }
+            if (targetAmount == null && !daily) {
+                throw ApiException.badRequest("daily", "must be true for a yearly goal without a target");
             }
             return;
         }
         if (deadline == null) {
             throw ApiException.badRequest("deadline", "is required for a deadline goal");
         }
-        if (targetHours != null) {
-            throw ApiException.badRequest("targetHours", "must be empty for a deadline goal");
+        if (targetAmount != null) {
+            throw ApiException.badRequest("targetAmount", "must be empty for a deadline goal");
         }
+        if (!HOURS.equals(unit)) throw ApiException.badRequest("unit", "must be hours for a deadline goal");
         if (deadline.isBefore(startDate)) {
             throw ApiException.badRequest("deadline", "must not be before the start date " + startDate);
         }
         if (deadline.getYear() != year) {
             throw ApiException.badRequest("deadline", "must be in " + year);
         }
+    }
+
+    private static String normalizeUnit(String unit, String fallback) {
+        String normalized = unit == null ? fallback : unit.trim();
+        if (normalized == null || normalized.isEmpty()) {
+            throw ApiException.badRequest("unit", "must not be empty");
+        }
+        return normalized;
     }
 
     private static ApiException goalNotFound(long id) {

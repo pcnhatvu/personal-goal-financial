@@ -23,7 +23,7 @@ class GoalCalculatorTest {
 
         YearlyPace behind = GoalCalculator.yearlyPace(JAN_1, 2027, 365, 50, TODAY);
         assertEquals("behind", behind.status());
-        assertEquals(-24, behind.diffHours());
+        assertEquals(-24, behind.diffAmount());
         assertEquals(1.08, behind.perDayNeeded()); // 315 hours over the 292 days left
 
         assertEquals("ahead", GoalCalculator.yearlyPace(JAN_1, 2027, 365, 90, TODAY).status());
@@ -38,7 +38,7 @@ class GoalCalculatorTest {
         // Added today: one day of 292 elapsed.
         YearlyPace pace = GoalCalculator.yearlyPace(TODAY, 2027, 292, 0, TODAY);
         assertEquals(0.3, pace.pacePercent());
-        assertEquals(-1, pace.diffHours());
+        assertEquals(-1, pace.diffAmount());
         assertEquals("on-track", pace.status()); // 1 hour behind is within 2% of the target
     }
 

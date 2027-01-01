@@ -1,7 +1,7 @@
 import { formatLongDate } from '../../utils/dates';
 import type { ApiGoalSummary } from '../../services/goals-api';
 import type { DeadlineGoal, Goal, YearlyGoal } from '../types';
-import { deadlineLabel, deadlineProgress, formatHours, hasTarget, loggedHours, todoProgress, yearlyProgress } from '../utils';
+import { deadlineLabel, deadlineProgress, hasTarget, todoProgress, yearlyProgress } from '../utils';
 
 interface Props {
   year: number;
@@ -13,7 +13,7 @@ interface Props {
 export function GoalsKpis({ year, today, goals, apiSummary }: Props) {
   const yearly = goals.filter((g): g is YearlyGoal => g.kind === 'yearly');
   const deadlines = goals.filter((g): g is DeadlineGoal => g.kind === 'deadline');
-  // Only goals with an hour target can be completed and count towards the planned hours.
+  // Each goal has its own unit, so target amounts are not added across goals.
   const targeted = yearly.filter(hasTarget);
   const localCompleted =
     targeted.filter((g) => yearlyProgress(g, today).status === 'done').length +
@@ -24,11 +24,6 @@ export function GoalsKpis({ year, today, goals, apiSummary }: Props) {
     .filter((d) => d.state !== 'done')
     .sort((a, b) => a.goal.deadline.localeCompare(b.goal.deadline))[0];
   const completed = apiSummary?.counts.completed ?? localCompleted;
-  const logged = apiSummary?.hours.logged ?? yearly.reduce((acc, g) => acc + loggedHours(g), 0);
-  const planned = apiSummary?.hours.planned ?? targeted.reduce((acc, g) => acc + g.targetHours, 0);
-  const percentPlanned = apiSummary?.hours.percent ?? (planned > 0
-    ? (targeted.reduce((acc, g) => acc + loggedHours(g), 0) / planned) * 100
-    : null);
   const todos = apiSummary?.todos ?? localTodos;
   const next = apiSummary
     ? apiSummary.nextDeadline
@@ -50,10 +45,10 @@ export function GoalsKpis({ year, today, goals, apiSummary }: Props) {
         <span className="kpi-meta num">{completed} completed</span>
       </div>
       <div className="kpi">
-        <span className="kpi-label">Time logged</span>
-        <span className="kpi-value num">{formatHours(logged)}</span>
-        <span className="kpi-meta num">of {formatHours(planned)} planned</span>
-        <span className="kpi-meta num">{planned > 0 ? `${(percentPlanned ?? 0).toFixed(0)}% of planned hours` : yearly.length ? 'No hour targets set' : 'No whole-year goals yet'}</span>
+        <span className="kpi-label">Unit targets</span>
+        <span className="kpi-value num">{targeted.length}</span>
+        <span className="kpi-meta num">whole-year goals with measurable targets</span>
+        <span className="kpi-meta num">{yearly.length - targeted.length} without a target</span>
       </div>
       <div className="kpi">
         <span className="kpi-label">Todos done</span>

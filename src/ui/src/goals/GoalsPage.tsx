@@ -185,13 +185,16 @@ export function GoalsPage({ renderHeader, reportApiState }: Props) {
     if (
       old.title !== updated.title ||
       old.daily !== updated.daily ||
-      (old.kind === 'yearly' && updated.kind === 'yearly' && old.targetHours !== updated.targetHours) ||
+      (old.kind === 'yearly' && updated.kind === 'yearly' && (old.targetAmount !== updated.targetAmount || old.unit !== updated.unit)) ||
       (old.kind === 'deadline' && updated.kind === 'deadline' && old.deadline !== updated.deadline)
     ) {
       await updateGoal(updated.id, {
         title: updated.title,
         daily: updated.daily,
-        ...(updated.kind === 'yearly' && updated.targetHours !== null ? { targetHours: updated.targetHours } : {}),
+        ...(updated.kind === 'yearly' ? {
+          ...(updated.targetAmount !== null ? { targetAmount: updated.targetAmount } : {}),
+          unit: updated.unit,
+        } : {}),
         ...(updated.kind === 'deadline' ? { deadline: updated.deadline } : {}),
       });
     }
@@ -230,7 +233,7 @@ export function GoalsPage({ renderHeader, reportApiState }: Props) {
   const update = (goal: Goal) => {
     const old = visibleGoals.find((item) => item.id === goal.id);
     const completedDailyToday = !!old && old.daily && goal.daily && !streak(old, today).loggedToday && (
-      isCheckInGoal(goal) ? goal.checkIns.includes(today) : goal.logs.some((log) => log.date === today && log.hours > 0)
+      isCheckInGoal(goal) ? goal.checkIns.includes(today) : goal.logs.some((log) => log.date === today && log.amount > 0)
     );
     const addedTimeLog = !!old && goal.logs.some((log) => !old.logs.some((previousLog) => previousLog.id === log.id));
     const closeGoal = () => {
@@ -335,7 +338,10 @@ export function GoalsPage({ renderHeader, reportApiState }: Props) {
                   year,
                   title: goal.title,
                   daily: goal.daily,
-                  ...(goal.kind === 'yearly' && goal.targetHours !== null ? { targetHours: goal.targetHours } : {}),
+                  ...(goal.kind === 'yearly' ? {
+                    ...(goal.targetAmount !== null ? { targetAmount: goal.targetAmount } : {}),
+                    unit: goal.unit,
+                  } : {}),
                   ...(goal.kind === 'deadline' ? { deadline: goal.deadline } : {}),
                 };
                 void mutate(async () => {
@@ -384,12 +390,12 @@ export function GoalsPage({ renderHeader, reportApiState }: Props) {
         <GoalTimeBreakdown
           key={`all-goals-time-${year}`}
           id="all-goals-time"
-          title="Time on all goals"
-          description="Hours logged across deadline and whole-year goals each month. Select a month to see how it was spent."
-          emptyText={`No time logged on goals in ${year}.`}
+          title="Progress by goal"
+          description="Monthly amounts are shown in each goal’s own unit; different units are not combined."
+          emptyText={`No measurable goals in ${year}.`}
           year={year}
           today={today}
-          goals={[...deadlines, ...yearly]}
+          goals={[...deadlines, ...yearly.filter((goal) => goal.targetAmount !== null)]}
           apiTime={isLive ? liveYear.summary.time : undefined}
         />
       </main>

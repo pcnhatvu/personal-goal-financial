@@ -74,16 +74,16 @@ SELECT LEAST(
 -- ===========================================================================
 SET @today = CURDATE();
 
--- Goal list for the year: each goal with its logged hours and todo counts.
+-- Goal list for the year: each goal with its unit, logged amount and todo counts.
 -- The app works out pace status, days left and the KPI strip from these rows.
 SELECT
-  g.id, g.kind, g.title, g.start_date, g.is_daily, g.target_hours, g.deadline,
-  COALESCE(l.logged_hours, 0)  AS logged_hours,
+  g.id, g.kind, g.title, g.start_date, g.is_daily, g.target_amount, g.target_unit, g.deadline,
+  COALESCE(l.logged_amount, 0)  AS logged_amount,
   COALESCE(t.todo_total, 0)    AS todo_total,
   COALESCE(t.todo_done, 0)     AS todo_done
 FROM goal g
 LEFT JOIN (
-  SELECT goal_id, SUM(hours) AS logged_hours FROM goal_time_log GROUP BY goal_id
+  SELECT goal_id, SUM(amount) AS logged_amount FROM goal_time_log GROUP BY goal_id
 ) l ON l.goal_id = g.id
 LEFT JOIN (
   SELECT goal_id, COUNT(*) AS todo_total, SUM(is_done) AS todo_done FROM goal_todo GROUP BY goal_id
@@ -94,16 +94,15 @@ ORDER BY g.kind DESC, g.deadline, g.id;  -- yearly first, then deadlines soonest
 -- Expanded goal: its todos and its time log (newest first; the UI shows the latest 10)
 SET @goal_id = 1;
 SELECT id, text, is_done FROM goal_todo WHERE goal_id = @goal_id ORDER BY id;
-SELECT id, logged_on, hours FROM goal_time_log WHERE goal_id = @goal_id ORDER BY logged_on DESC, id DESC;
+SELECT id, logged_on, amount FROM goal_time_log WHERE goal_id = @goal_id ORDER BY logged_on DESC, id DESC;
 
--- "Time on whole-year goals" / "Time on deadline goals": hours per goal and month
--- (the UI adds them up for the 12 month bars and splits the selected month into the donut)
-SELECT g.kind, g.id AS goal_id, MONTH(l.logged_on) AS month, SUM(l.hours) AS hours
+-- Monthly progress: amount per goal and month; do not aggregate across different units.
+SELECT g.id AS goal_id, g.target_unit AS unit, MONTH(l.logged_on) AS month, SUM(l.amount) AS amount
 FROM goal g
 JOIN goal_time_log l ON l.goal_id = g.id
 WHERE g.goal_year = @year
-GROUP BY g.kind, g.id, MONTH(l.logged_on)
-ORDER BY g.kind, g.id, month;
+GROUP BY g.id, g.target_unit, MONTH(l.logged_on)
+ORDER BY g.id, month;
 
 -- Daily goals: current and best streak (gaps and islands).
 -- Consecutive days share the same "logged_on minus row number" value, so each group is one run.

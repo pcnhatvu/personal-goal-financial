@@ -1,5 +1,7 @@
 package com.personal.pgf.dto.goals;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -7,10 +9,11 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * A new goal. A yearly goal may have {@code targetHours} (optional, e.g. a streak-only goal),
+ * A new goal. A yearly goal may have a unit target (optional for streak-only goals),
  * a deadline goal needs {@code deadline}; checked by the service.
  */
 public record GoalCreateInput(
@@ -18,6 +21,7 @@ public record GoalCreateInput(
         @NotNull @Min(2000) @Max(2999) Integer year,
         @NotBlank @Size(max = 100) String title,
         @NotNull Boolean daily,
-        @Min(1) @Max(8784) Integer targetHours,
+        @DecimalMin("0.01") @DecimalMax("9999999999.99") BigDecimal targetAmount,
+        @Size(max = 24) String unit,
         LocalDate deadline) {
 }

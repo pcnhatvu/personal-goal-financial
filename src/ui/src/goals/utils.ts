@@ -1,12 +1,13 @@
 import { daysBetween } from '../utils/dates';
 import type { DeadlineGoal, Goal, Todo, YearlyGoal } from './types';
 
-const hoursFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
-export const formatHours = (hours: number): string => `${hoursFormat.format(hours)} h`;
+const amountFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+export const formatAmount = (amount: number, unit: string): string =>
+  `${amountFormat.format(amount)} ${unit === 'hours' ? 'h' : unit}`;
 
 export const goalYear = (goal: Goal): number => (goal.kind === 'yearly' ? goal.year : Number(goal.deadline.slice(0, 4)));
 
-export const loggedHours = (goal: Goal): number => goal.serverStats?.loggedHours ?? goal.logs.reduce((acc, l) => acc + l.hours, 0);
+export const loggedAmount = (goal: Goal): number => goal.serverStats?.loggedAmount ?? goal.logs.reduce((acc, l) => acc + l.amount, 0);
 
 export function todoProgress(todos: Todo[]) {
   const done = todos.filter((t) => t.done).length;
@@ -27,27 +28,27 @@ export interface YearlyProgress {
   percent: number;
   /** Share of the goal's period (start date to 31 Dec) elapsed by today, 0 to 100: where the progress should be. */
   pacePercent: number;
-  /** Hours logged minus the hours expected by today. */
+  /** Amount logged minus the amount expected by today. */
   diff: number;
   /** Hours per day needed from today to reach the target; 0 when nothing is left to do. */
   perDayNeeded: number;
   status: PaceStatus;
 }
 
-export type TargetedGoal = YearlyGoal & { targetHours: number };
+export type TargetedGoal = YearlyGoal & { targetAmount: number };
 
-export const hasTarget = (goal: YearlyGoal): goal is TargetedGoal => goal.targetHours !== null;
+export const hasTarget = (goal: YearlyGoal): goal is TargetedGoal => goal.targetAmount !== null;
 
-/** Pace towards the hour target; only for goals that have one. */
+/** Pace towards the unit target; only for goals that have one. */
 export function yearlyProgress(goal: TargetedGoal, today: string): YearlyProgress {
-  const logged = loggedHours(goal);
+  const logged = loggedAmount(goal);
   if (goal.serverStats?.pace) {
     const pace = goal.serverStats.pace;
     return {
       logged,
       percent: pace.percent,
       pacePercent: pace.pacePercent,
-      diff: pace.diffHours,
+      diff: pace.diffAmount,
       perDayNeeded: pace.perDayNeeded,
       status: pace.status,
     };
@@ -56,16 +57,16 @@ export function yearlyProgress(goal: TargetedGoal, today: string): YearlyProgres
   // The pace runs from the start date to 31 Dec, both days included.
   const total = daysBetween(goal.startDate, end) + 1;
   const elapsed = Math.min(total, Math.max(0, daysBetween(goal.startDate, today) + 1));
-  const expected = (goal.targetHours * elapsed) / total;
+  const expected = (goal.targetAmount * elapsed) / total;
   const diff = logged - expected;
-  const left = Math.max(0, goal.targetHours - logged);
+  const left = Math.max(0, goal.targetAmount - logged);
   // Days still available to log, today included.
   const daysLeft = today > end ? 0 : today < goal.startDate ? total : daysBetween(today, end) + 1;
 
   // Within 2% of the target (or half an hour) counts as on track.
-  const tolerance = Math.max(0.5, goal.targetHours * 0.02);
+  const tolerance = Math.max(0.5, goal.targetAmount * 0.02);
   let status: PaceStatus;
-  if (logged >= goal.targetHours) status = 'done';
+  if (logged >= goal.targetAmount) status = 'done';
   else if (today > end) status = 'missed';
   else if (today < goal.startDate) status = 'not-started';
   else if (diff > tolerance) status = 'ahead';
@@ -74,7 +75,7 @@ export function yearlyProgress(goal: TargetedGoal, today: string): YearlyProgres
 
   return {
     logged,
-    percent: goal.targetHours > 0 ? (logged / goal.targetHours) * 100 : 0,
+    percent: goal.targetAmount > 0 ? (logged / goal.targetAmount) * 100 : 0,
     pacePercent: (elapsed / total) * 100,
     diff,
     perDayNeeded: left > 0 && daysLeft > 0 ? left / daysLeft : 0,
@@ -111,12 +112,12 @@ export interface Streak {
   loggedToday: boolean;
 }
 
-/** A daily whole-year goal without an hour target: ticked "done" each day instead of logging time and todos. */
-export const isCheckInGoal = (goal: Goal): goal is YearlyGoal => goal.kind === 'yearly' && goal.targetHours === null;
+/** A daily whole-year goal without a target: ticked "done" each day instead of logging amounts. */
+export const isCheckInGoal = (goal: Goal): goal is YearlyGoal => goal.kind === 'yearly' && goal.targetAmount === null;
 
 export function streak(goal: Goal, today: string): Streak {
   if (goal.serverStats?.streak) return goal.serverStats.streak;
-  const source = isCheckInGoal(goal) ? goal.checkIns : goal.logs.filter((l) => l.hours > 0).map((l) => l.date);
+  const source = isCheckInGoal(goal) ? goal.checkIns : goal.logs.filter((l) => l.amount > 0).map((l) => l.date);
   const days = [...new Set(source.filter((d) => d <= today))].sort();
   let best = 0;
   let run = 0;

@@ -43,18 +43,23 @@ go back to the earliest year that has data.
 The Goals section (`#/goals`) tracks personal goals per year; the ‹ year › switcher covers past years
 and next year. There are two kinds of goal, and each has its own todo list:
 
-- **Whole-year goals** have a time budget (for example "Read books, 365 h"). Log hours against a date;
-  the bar shows hours logged, and in the current year a vertical marker shows where you should be today.
-  The status says whether you are ahead, on pace or behind, and how many hours per day are needed to finish.
+- **Whole-year goals** can have a target in a custom unit (for example "Run 100 km" or "Read 12 books").
+  Log amounts against a date; the bar shows progress, and in the current year a vertical marker shows where
+  you should be today. The status says whether you are ahead, on pace or behind, and how much per day is
+  needed to finish.
 - **Deadline goals** have a due date in that year and show the days left (or overdue). A deadline goal is
   complete when all its todos are ticked.
 
 Goals are shown as a list: each row shows the title, start date, status and progress. Click a row to expand its details (dates, Edit/Remove, time logging, todos, time log) and click again to collapse it. A newly added goal opens automatically. "Add a goal for {year}" is a row in the same style: click it to expand the add form and click it again to collapse it.
 
-Both goal kinds log time (hours per day) from their start date. Tick "Do it daily" when adding or editing a goal to track streaks: a flame badge next to the title shows the current streak (consecutive days with time logged; it keeps counting while today is not logged yet, and drops to 0 after a missed day, so the next logged day starts again at 1), and the details show the best streak. The "Time on whole-year goals" and "Time on deadline goals" panels show the hours logged in each month of the year (a bar per month). Select a month to see its split by goal, as a donut with hours and percentages, like "By category" on the Finance page.
+Whole-year goals log progress in their selected unit; deadline goals continue to log hours from their start date.
+Tick "Do it daily" when adding or editing a goal to track streaks: a flame badge next to the title shows the
+current streak (consecutive days with an entry; it keeps counting while today is not logged yet, and drops to 0
+after a missed day, so the next entry starts again at 1), and the details show the best streak. The monthly
+progress panel shows each goal's amount in its own unit; different units are not combined.
 A goal added in the current year starts today; a goal added
 for another year starts on 1 January of that year. A whole-year goal's pace runs from its start date to
-31 December, so a goal added in December expects only the hours for the remaining days. Time can be logged,
+31 December, so a goal added in December expects only the amount for the remaining days. Progress can be logged,
 and deadlines set, only from the start date onwards.
 
 The header shows today's date and the days left until 31 December, next to the API status.
