@@ -75,7 +75,7 @@ public class GoalService {
         LocalDate today = today();
         Map<Long, List<Todo>> todosByGoal = todos.findByYear(year).stream()
                 .collect(groupingBy(GoalTodo::goalId, mapping(GoalTodo::todo, toList())));
-        Map<Long, List<LocalDate>> daysByGoal = logs.dailyGoalDaysByYear(year).stream()
+        Map<Long, List<LocalDate>> daysByGoal = logs.goalDaysByYear(year).stream()
                 .collect(groupingBy(GoalDay::goalId, mapping(GoalDay::day, toList())));
         Map<Long, List<LocalDate>> checkInsByGoal = checkIns.daysByYear(year).stream()
                 .collect(groupingBy(GoalDay::goalId, mapping(GoalDay::day, toList())));
@@ -90,7 +90,8 @@ public class GoalService {
             List<LocalDate> streakDays = row.daily()
                     ? combineDays(daysByGoal.getOrDefault(row.id(), List.of()), checkInDays)
                     : List.of();
-            Goal goal = toGoal(row, todosByGoal.getOrDefault(row.id(), List.of()), streakDays, checkInDays.contains(today), today);
+            Goal goal = toGoal(row, todosByGoal.getOrDefault(row.id(), List.of()), streakDays,
+                    checkInDays.contains(today), daysByGoal.getOrDefault(row.id(), List.of()).contains(today), today);
             (YEARLY.equals(row.kind()) ? yearly : deadline).add(goal);
         }
         deadline.sort(Comparator.comparing((Goal g) -> "done".equals(g.due().state()))
@@ -238,16 +239,18 @@ public class GoalService {
     private Goal load(long id) {
         GoalRow row = find(id);
         List<LocalDate> checkInDays = checkIns.daysByGoal(id);
-        List<LocalDate> days = row.daily() ? combineDays(logs.daysByGoal(id), checkInDays) : List.of();
+        List<LocalDate> loggedDays = logs.daysByGoal(id);
+        List<LocalDate> days = row.daily() ? combineDays(loggedDays, checkInDays) : List.of();
         LocalDate today = today();
-        return toGoal(row, todos.findByGoal(id), days, checkInDays.contains(today), today);
+        return toGoal(row, todos.findByGoal(id), days, checkInDays.contains(today), loggedDays.contains(today), today);
     }
 
     private GoalRow find(long id) {
         return goals.find(id).orElseThrow(() -> goalNotFound(id));
     }
 
-    private static Goal toGoal(GoalRow row, List<Todo> goalTodos, List<LocalDate> days, boolean checkedInToday, LocalDate today) {
+    private static Goal toGoal(GoalRow row, List<Todo> goalTodos, List<LocalDate> days,
+                               boolean checkedInToday, boolean timeLoggedToday, LocalDate today) {
         int done = (int) goalTodos.stream().filter(Todo::done).count();
         int total = goalTodos.size();
         YearlyPace pace = YEARLY.equals(row.kind()) && row.targetAmount() != null
@@ -257,7 +260,7 @@ public class GoalService {
                 ? GoalCalculator.deadlineDue(row.deadline(), done, total, today)
                 : null;
         Streak streak = row.daily() ? GoalCalculator.streak(days, today) : null;
-        return new Goal(row.id(), row.kind(), row.year(), row.title(), row.startDate(), row.daily(), checkedInToday, row.targetAmount(),
+        return new Goal(row.id(), row.kind(), row.year(), row.title(), row.startDate(), row.daily(), checkedInToday, timeLoggedToday, row.targetAmount(),
                 row.unit(), row.deadline(), row.loggedAmount(), goalTodos, done, total, pace, due, streak);
     }
 

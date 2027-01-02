@@ -26,6 +26,7 @@ export interface ApiGoal {
   due: { daysLeft: number; state: 'done' | 'upcoming' | 'due-today' | 'overdue' } | null;
   streak: { current: number; best: number; loggedToday: boolean } | null;
   checkedInToday: boolean;
+  timeLoggedToday: boolean;
 }
 
 export interface ApiGoalSummary {
@@ -65,6 +66,7 @@ export const getGoalTimeLogs = async (id: string): Promise<TimeLog[]> =>
 export function mapGoal(goal: ApiGoal, today: string, logs: TimeLog[] = []): Goal {
   const serverStats: GoalServerStats = {
     loggedAmount: goal.loggedAmount,
+    timeLoggedToday: goal.timeLoggedToday,
     pace: goal.pace,
     due: goal.due,
     streak: goal.streak,

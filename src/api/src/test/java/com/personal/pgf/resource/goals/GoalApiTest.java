@@ -177,10 +177,13 @@ class GoalApiTest {
         when(goals.find(9L)).thenReturn(Optional.of(new GoalRow(9, "yearly", 2027, "Meditate", march1, true, null, "hours", null, 0)));
         when(goals.find(5L)).thenReturn(Optional.of(new GoalRow(5, "yearly", 2027, "Run", march1, true, new BigDecimal("100"), "hours", null, 0)));
         when(goals.find(6L)).thenReturn(Optional.of(new GoalRow(6, "deadline", 2027, "AWS", march1, false, null, "hours", LocalDate.of(2027, 12, 31), 0)));
+        when(goals.find(7L)).thenReturn(Optional.of(new GoalRow(7, "yearly", 2027, "Read", march1, true, new BigDecimal("100"), "hours", null, 0)));
         when(checkIns.daysByGoal(9L)).thenReturn(List.of(TODAY.minusDays(1), TODAY));
         when(checkIns.daysByGoal(5L)).thenReturn(List.of(TODAY.minusDays(1), TODAY));
         when(checkIns.daysByGoal(6L)).thenReturn(List.of(TODAY));
+        when(checkIns.daysByGoal(7L)).thenReturn(List.of());
         when(logs.daysByGoal(5L)).thenReturn(List.of(TODAY.minusDays(2)));
+        when(logs.daysByGoal(7L)).thenReturn(List.of(TODAY));
 
         given().when().put("/api/goals/9/check-ins/2027-03-15").then().statusCode(200)
                 .body("id", equalTo(9), "pace", nullValue(), "checkedInToday", equalTo(true),
@@ -195,6 +198,9 @@ class GoalApiTest {
         given().when().put("/api/goals/6/check-ins/2027-03-15").then().statusCode(200)
                 .body("checkedInToday", equalTo(true), "streak", nullValue());
         verify(checkIns).insert(6L, TODAY);
+        given().when().get("/api/goals/7").then().statusCode(200)
+                .body("checkedInToday", equalTo(false), "timeLoggedToday", equalTo(true),
+                        "streak.loggedToday", equalTo(true));
 
         given().when().put("/api/goals/9/check-ins/2027-03-16").then().statusCode(400)
                 .body("errors[0].message", equalTo("must not be in the future"));
@@ -228,6 +234,7 @@ class GoalApiTest {
                 new GoalRow(3, "deadline", 2027, "AWS", JAN_1, false, null, "hours", LocalDate.of(2027, 6, 30), 5),
                 new GoalRow(4, "deadline", 2027, "Tax", JAN_1, false, null, "hours", LocalDate.of(2027, 3, 31), 0),
                 new GoalRow(5, "deadline", 2027, "Visa", JAN_1, false, null, "hours", LocalDate.of(2027, 2, 1), 0)));
+        when(logs.goalDaysByYear(2027)).thenReturn(List.of(new GoalTimeLogRepository.GoalDay(3, TODAY)));
         when(todos.findByYear(2027)).thenReturn(List.of(
                 new GoalTodo(3, new Todo(11, "Study", true)), new GoalTodo(3, new Todo(12, "Exam", false)),
                 new GoalTodo(4, new Todo(13, "File", false)), new GoalTodo(5, new Todo(14, "Apply", true))));
@@ -236,7 +243,7 @@ class GoalApiTest {
 
         given().when().get("/api/goals?year=2027").then().statusCode(200)
                 .body("id", contains(1, 2, 4, 3, 5), "[1].pace.status", equalTo("done"), "[4].due.state", equalTo("done"),
-                        "[3].todosDone", equalTo(1), "[3].todosTotal", equalTo(2));
+                        "[3].todosDone", equalTo(1), "[3].todosTotal", equalTo(2), "[3].timeLoggedToday", equalTo(true));
         given().when().get("/api/goals?year=2027&kind=deadline").then().body("id", contains(4, 3, 5));
 
         given().when().get("/api/goals/summaries/years/2027").then().statusCode(200)

@@ -16,6 +16,7 @@ public record Goal(
         LocalDate startDate,
         boolean daily,
         boolean checkedInToday,
+        boolean timeLoggedToday,
         BigDecimal targetAmount,
         String unit,
         LocalDate deadline,

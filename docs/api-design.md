@@ -92,7 +92,7 @@ A goal in these responses:
 - `loggedAmount`, `todos[] {id, text, done}`, `todosDone`, `todosTotal`
 - `pace` for whole-year goals with a target, otherwise `null`: `{percent, pacePercent, diffAmount, perDayNeeded, status}`; `status` is `done`, `not-started`, `ahead`, `on-track` (within 2% of the target or half a unit), `behind` or `missed`
 - `due` for deadline goals, otherwise `null`: `{daysLeft, state}`; `state` is `done` (every todo ticked), `upcoming`, `due-today` or `overdue`
-- `checkedInToday` indicates an explicit done-today tick; `streak` is present for daily goals only: `{current, best, loggedToday}`. Daily streaks count the union of logged days and explicit check-ins, ending today or yesterday while today is still open; a missed day makes it `0`
+- `checkedInToday` indicates an explicit done-today tick; `timeLoggedToday` indicates a positive amount logged today. `streak` is present for daily goals only: `{current, best, loggedToday}`. Daily streaks count the union of logged days and explicit check-ins, ending today or yesterday while today is still open; a missed day makes it `0`
 
 ### Goals
 | Method and path | Purpose | Notes |

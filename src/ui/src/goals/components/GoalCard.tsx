@@ -24,6 +24,8 @@ export function GoalCard({ goal, today, open, onToggle, onChange, onRemove }: Pr
   const detailsId = `goal-details-${goal.id}`;
   const summary = goal.kind === 'yearly' ? yearlySummary(goal, today) : deadlineSummary(goal, today);
   const streakInfo = streak(goal, today);
+  const doneToday = goal.checkIns.includes(today) || goal.serverStats?.timeLoggedToday === true
+    || goal.logs.some((log) => log.date === today && log.amount > 0);
 
   return (
     <li className={`goal-item${open ? ' is-open' : ''}`}>
@@ -50,7 +52,7 @@ export function GoalCard({ goal, today, open, onToggle, onChange, onRemove }: Pr
         <label className="goal-row-check-in" title={today < goal.startDate || goalYear(goal) !== Number(today.slice(0, 4)) ? 'Check-ins are available during the goal year, from its start date.' : `Mark “${goal.title}” done today`}>
           <input
             type="checkbox"
-            checked={goal.checkIns.includes(today)}
+            checked={doneToday}
             disabled={today < goal.startDate || goalYear(goal) !== Number(today.slice(0, 4))}
             aria-label={`Mark “${goal.title}” done today`}
             onChange={(e) => {

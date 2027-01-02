@@ -38,10 +38,10 @@ public class GoalTimeLogRepository {
                 rs -> rs.getObject(1, LocalDate.class), goalId);
     }
 
-    /** Distinct days with time logged on the daily goals of a year, by goal and then oldest first. */
-    public List<GoalDay> dailyGoalDaysByYear(int year) {
+    /** Distinct days with time logged on the goals of a year, by goal and then oldest first. */
+    public List<GoalDay> goalDaysByYear(int year) {
         return jdbc.query("SELECT DISTINCT l.goal_id, l.logged_on FROM goal g JOIN goal_time_log l ON l.goal_id = g.id "
-                        + "WHERE g.goal_year = ? AND g.is_daily ORDER BY l.goal_id, l.logged_on",
+                        + "WHERE g.goal_year = ? ORDER BY l.goal_id, l.logged_on",
                 rs -> new GoalDay(rs.getLong(1), rs.getObject(2, LocalDate.class)), year);
     }
 

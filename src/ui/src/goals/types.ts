@@ -18,6 +18,7 @@ export interface TimeLog {
 
 export interface GoalServerStats {
   loggedAmount: number;
+  timeLoggedToday: boolean;
   pace: {
     percent: number;
     pacePercent: number;
